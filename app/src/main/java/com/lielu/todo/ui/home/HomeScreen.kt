@@ -22,10 +22,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
@@ -75,17 +73,12 @@ import com.lielu.todo.reminder.ReminderScheduler
 import com.lielu.todo.ui.common.AddFab
 import com.lielu.todo.ui.common.EmptyState
 import com.lielu.todo.ui.common.ScreenTitle
-import com.lielu.todo.ui.common.SectionHeader
 import com.lielu.todo.ui.common.TaskRow
-import com.lielu.todo.ui.common.dayHeader
-import com.lielu.todo.ui.common.localDate
 import com.lielu.todo.ui.common.projectColors
-import com.lielu.todo.ui.common.syncSummary
 import com.lielu.todo.ui.common.toggleDone
 import com.lielu.todo.ui.task.QuickAddSheet
 import com.lielu.todo.ui.task.TaskDetailScreen
 import com.lielu.todo.ui.task.add
-import com.lielu.todo.ui.theme.LocalTodoColors
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -107,14 +100,14 @@ private fun TabIcon(
 }
 
 private enum class HomeTab(
+    val savedId: Int,
     val label: String,
     val icon: ImageVector,
 ) {
-    INBOX("Tâches", Icons.Outlined.Inbox),
-    TODAY("Auj", Icons.Outlined.Today),
-    UPCOMING("Prochainement", Icons.Outlined.CalendarMonth),
-    NOTES("Notes", Icons.AutoMirrored.Outlined.Note),
-    BROWSE("Parcourir", Icons.Filled.Menu),
+    // Conserve les identifiants déjà sauvegardés par Android.
+    INBOX(0, "Tâches", Icons.Outlined.Inbox),
+    NOTES(3, "Notes", Icons.AutoMirrored.Outlined.Note),
+    BROWSE(4, "Parcourir", Icons.Filled.Menu),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -149,19 +142,17 @@ fun HomeScreen(
     val state by repository.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    var tab by rememberSaveable { mutableIntStateOf(HomeTab.INBOX.ordinal) }
+    var savedTab by rememberSaveable { mutableIntStateOf(HomeTab.INBOX.savedId) }
+    val tab = HomeTab.entries.firstOrNull { it.savedId == savedTab } ?: HomeTab.INBOX
     LaunchedEffect(openNotesTab) {
         if (openNotesTab) {
-            tab = HomeTab.NOTES.ordinal
+            savedTab = HomeTab.NOTES.savedId
             onNotesTabOpened()
         }
     }
-    val onNotesTab = HomeTab.entries[tab] == HomeTab.NOTES
+    val onNotesTab = tab == HomeTab.NOTES
     var showAdd by remember { mutableStateOf(false) }
-    var upcomingSettings by remember { mutableStateOf(prefs.upcoming) }
     var inboxShowDone by remember { mutableStateOf(prefs.inboxShowDone) }
-    // 0 = tous les projets ; sinon Aujourd'hui et Prochainement n'affichent que les tâches de ce projet.
-    var projectFilter by rememberSaveable { mutableLongStateOf(0L) }
     // Boîte de réception : 0 = la boîte elle-même (défaut), ALL_PROJECTS = toutes les tâches, sinon un projet.
     var inboxFilter by rememberSaveable { mutableLongStateOf(0L) }
     val today = LocalDate.now()
@@ -169,21 +160,15 @@ fun HomeScreen(
     // et tâche ouverte dans un volet à droite (au lieu d'une liste étirée sur toute la largeur).
     val widthDp = LocalConfiguration.current.screenWidthDp
     val useRail = widthDp >= RAIL_MIN_WIDTH_DP
-    val showPane = widthDp >= TWO_PANE_MIN_WIDTH_DP && HomeTab.entries[tab] != HomeTab.BROWSE && !onNotesTab
+    val showPane = widthDp >= TWO_PANE_MIN_WIDTH_DP && tab != HomeTab.BROWSE && !onNotesTab
     var selectedTaskId by rememberSaveable { mutableLongStateOf(0L) }
     BackHandler(enabled = showPane && selectedTaskId != 0L) { selectedTaskId = 0L }
     val openTask: (Long) -> Unit = if (showPane) ({ selectedTaskId = it }) else onOpenTask
-    // Un projet supprimé ou archivé ailleurs ne doit pas laisser un filtre fantôme qui vide les listes.
-    val activeFilter = projectFilter.takeIf { id -> state.projects.any { it.id == id } } ?: 0L
-    val visible =
-        if (activeFilter == 0L) state else state.copy(tasks = state.tasks.filter { it.projectId == activeFilter })
-    val filterTitle = state.projects.firstOrNull { it.id == activeFilter }?.title
     val activeInbox = inboxFilter.takeIf { id -> id == ALL_PROJECTS || state.projects.any { it.id == id } } ?: 0L
     val projectColors = projectColors(state.projects)
-    val filterable = HomeTab.entries[tab] == HomeTab.TODAY || HomeTab.entries[tab] == HomeTab.UPCOMING
     val titleActions: @Composable () -> Unit = {
         IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, contentDescription = "Rechercher") }
-        when (HomeTab.entries[tab]) {
+        when (tab) {
             HomeTab.INBOX -> {
                 IconButton(
                     onClick = {
@@ -216,16 +201,6 @@ fun HomeScreen(
                     onPick = { inboxFilter = it },
                 )
             }
-            HomeTab.TODAY, HomeTab.UPCOMING ->
-                ProjectFilterButton(
-                    options =
-                        listOf(FilterOption(0L, "Tous les projets", 0)) +
-                            orderedProjects(state.projects)
-                                .map { (p, depth) -> FilterOption(p.id, p.title, depth, projectColors[p.id]) },
-                    active = activeFilter,
-                    default = 0L,
-                    onPick = { projectFilter = it },
-                )
             HomeTab.NOTES, HomeTab.BROWSE -> Unit
         }
     }
@@ -253,10 +228,10 @@ fun HomeScreen(
         bottomBar = {
             if (!useRail) {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
-                    HomeTab.entries.forEachIndexed { index, item ->
+                    HomeTab.entries.forEach { item ->
                         NavigationBarItem(
-                            selected = tab == index,
-                            onClick = { tab = index },
+                            selected = tab == item,
+                            onClick = { savedTab = item.savedId },
                             icon = { TabIcon(item, if (item == HomeTab.NOTES) notesBadge else 0) },
                             label = { Text(item.label, maxLines = 1) },
                             colors =
@@ -280,10 +255,10 @@ fun HomeScreen(
             if (useRail) {
                 NavigationRail(containerColor = MaterialTheme.colorScheme.background) {
                     Spacer(Modifier.weight(1f))
-                    HomeTab.entries.forEachIndexed { index, item ->
+                    HomeTab.entries.forEach { item ->
                         NavigationRailItem(
-                            selected = tab == index,
-                            onClick = { tab = index },
+                            selected = tab == item,
+                            onClick = { savedTab = item.savedId },
                             icon = { TabIcon(item, if (item == HomeTab.NOTES) notesBadge else 0) },
                             label = { Text(item.label, maxLines = 1) },
                             colors =
@@ -314,7 +289,7 @@ fun HomeScreen(
                             ->
                             scope.toggleDone(repository, snackbar, task, done)
                         }
-                        when (HomeTab.entries[tab]) {
+                        when (tab) {
                             HomeTab.INBOX ->
                                 InboxTab(
                                     state,
@@ -324,25 +299,6 @@ fun HomeScreen(
                                     onToggle,
                                     openTask,
                                     titleActions,
-                                )
-                            HomeTab.TODAY ->
-                                TodayTab(visible, today, onToggle, openTask, titleActions, filterTitle, onReschedule = {
-                                    val moved = repository.rescheduleOverdue(today)
-                                    scope.launch { snackbar.showSnackbar("$moved tâche(s) reportée(s) à aujourd'hui") }
-                                })
-                            HomeTab.UPCOMING ->
-                                UpcomingTab(
-                                    visible,
-                                    today,
-                                    upcomingSettings,
-                                    {
-                                        upcomingSettings = it
-                                        prefs.upcoming = it
-                                    },
-                                    onToggle,
-                                    openTask,
-                                    titleActions,
-                                    filterTitle,
                                 )
                             HomeTab.NOTES -> Unit
                             HomeTab.BROWSE ->
@@ -397,94 +353,12 @@ fun HomeScreen(
     if (showAdd) {
         QuickAddSheet(
             state = state,
-            defaultProjectId =
-                when {
-                    HomeTab.entries[tab] == HomeTab.INBOX && activeInbox > 0 -> activeInbox
-                    filterable && activeFilter != 0L -> activeFilter
-                    else -> state.inboxId
-                },
-            defaultDate = if (HomeTab.entries[tab] == HomeTab.TODAY) today else null,
+            defaultProjectId = if (tab == HomeTab.INBOX && activeInbox > 0) activeInbox else state.inboxId,
+            defaultDate = null,
             onAdd = { repository.add(it) },
             loadUsers = { runCatching { repository.refreshProjectUsers(it) } },
             onDismiss = { showAdd = false },
         )
-    }
-}
-
-@Composable
-private fun TodayTab(
-    state: TodoState,
-    today: LocalDate,
-    onToggle: (Task, Boolean) -> Unit,
-    onOpenTask: (Long) -> Unit,
-    actions: @Composable () -> Unit,
-    filterTitle: String?,
-    onReschedule: () -> Unit,
-) {
-    val colors = LocalTodoColors.current
-    val dated = state.tasks.filter { !it.done && it.plannedAt != null }
-    val overdue = dated.filter { it.plannedAt!!.localDate().isBefore(today) }.sortedBy { it.plannedAt }
-    val dueToday =
-        dated
-            .filter { it.plannedAt!!.localDate() == today }
-            .sortedWith(compareBy<Task> { it.plannedAt }.thenByDescending { it.priority })
-    if (!state.loaded) {
-        LoadingState()
-        return
-    }
-    val projects = state.projects.associate { it.id to it.title }
-    val projectColors = projectColors(state.projects)
-    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-        item {
-            val count = overdue.size + dueToday.size
-            val summary = if (count == 0) null else "$count tâche${if (count > 1) "s" else ""}"
-            val sync = syncSummary(state, System.currentTimeMillis())
-            val project = filterTitle?.let { "Projet : $it" }
-            ScreenTitle(
-                "Aujourd'hui",
-                listOfNotNull(summary, project, sync).joinToString(" · ").ifEmpty { null },
-                actions = actions,
-            )
-        }
-        if (overdue.isNotEmpty()) {
-            item {
-                SectionHeader(
-                    "En retard",
-                    color = colors.overdue,
-                    count = overdue.size,
-                    actionLabel = "Reporter",
-                    onAction = onReschedule,
-                )
-            }
-            items(overdue, key = {
-                it.id
-            }) {
-                TaskRow(
-                    it,
-                    today,
-                    projects[it.projectId],
-                    { d -> onToggle(it, d) },
-                    { onOpenTask(it.id) },
-                    projectColor = projectColors[it.projectId],
-                )
-            }
-        }
-        if (dueToday.isNotEmpty()) {
-            item { SectionHeader(if (overdue.isEmpty()) dayHeader(today) else "Aujourd'hui", count = dueToday.size) }
-            items(dueToday, key = {
-                it.id
-            }) {
-                TaskRow(
-                    it,
-                    today,
-                    projects[it.projectId],
-                    { d -> onToggle(it, d) },
-                    { onOpenTask(it.id) },
-                    projectColor = projectColors[it.projectId],
-                )
-            }
-        }
-        if (overdue.isEmpty() && dueToday.isEmpty()) item { EmptyState("Rien de prévu aujourd'hui.") }
     }
 }
 

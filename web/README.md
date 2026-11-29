@@ -3,7 +3,7 @@
 Version web de LieluTodo (client Vikunja « façon Todoist »), qui vit dans le même dépôt que l'APK et parle au même
 serveur (`https://task.lielu.eu`). Site statique : **aucune étape de build**, JavaScript ES modules.
 
-- Boîte de réception, Aujourd'hui, À venir (bandeau de semaine), projets imbriqués, favoris, étiquettes, filtres
+- Boîte de réception, projets imbriqués, favoris, étiquettes, filtres
   enregistrés, terminées, recherche (`/` ou `Ctrl+K`).
 - Ajout rapide en langage naturel (`Q`) : « Appeler Marie demain 9h #Perso @urgent p1 », récurrences, dates relatives.
 - Détail d'une tâche : description, sous-tâches, commentaires, rappels, priorité, étiquettes, dupliquer, supprimer.

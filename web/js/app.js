@@ -52,7 +52,7 @@ function parseRoute() {
   if (name === 'notes') return { name, id: arg && /^[0-9a-f]{32}$/i.test(arg) ? arg : null };
   if (name === 'note' && /^[0-9a-f]{32}$/i.test(arg || '')) return { name, id: arg };
   const id = Number(arg);
-  if (['inbox', 'today', 'upcoming', 'completed', 'filters'].includes(name)) return { name };
+  if (['inbox', 'completed', 'filters'].includes(name)) return { name };
   if (['project', 'label', 'filter'].includes(name) && Number.isFinite(id)) return { name, id };
   return { name: 'inbox' };
 }
@@ -300,9 +300,7 @@ function navItem(href, iconName, label, count, active, extra = '') {
 function renderSidebar() {
   const s = store.state;
   const open = openTasks(s);
-  const today = startOfDay(Date.now());
   const inbox = inboxProject(s);
-  const nToday = open.filter((t) => t.due != null && t.due < today + 86_400_000).length;
   const nInbox = inbox ? open.filter((t) => t.projectId === inbox.id || t.assignees?.some((a) => a.id === s.user?.id)).length : 0;
   const counts = new Map();
   open.forEach((t) => counts.set(t.projectId, (counts.get(t.projectId) || 0) + 1));
@@ -339,8 +337,6 @@ function renderSidebar() {
     <nav class="nav" aria-label="Navigation">
       <button class="nav-item" data-act="search">${icon('search', 18)}<span class="label">Rechercher</span></button>
       ${navItem('#/inbox', `<span class="nav-ic-inbox">${icon('inbox', 18)}</span>`, inbox?.title || 'Boîte de réception', nInbox, inboxActive)}
-      ${navItem('#/today', `<span class="nav-ic-today">${icon('today', 18)}</span>`, "Aujourd'hui", nToday, isRoute('today'))}
-      ${navItem('#/upcoming', `<span class="nav-ic-upcoming">${icon('upcoming', 18)}</span>`, 'À venir', 0, isRoute('upcoming'))}
       ${navItem('#/filters', `<span class="nav-ic-filters">${icon('filters', 18)}</span>`, 'Filtres et étiquettes', 0, isRoute('filters') || isRoute('label') || isRoute('filter'))}
       ${navItem('#/completed', icon('checkCircle', 18), 'Terminées', 0, isRoute('completed'))}
       ${navItem(lastNotesHash(), icon('note', 18), 'Notes', notes.meta.invitations.length, route.name === 'notes' || route.name === 'note')}
@@ -493,7 +489,7 @@ function openSearch() {
     const s = store.state;
     items = [];
     if (!q) {
-      items.push(...[['Boîte de réception', '#/inbox', 'inbox'], ["Aujourd'hui", '#/today', 'today'], ['À venir', '#/upcoming', 'upcoming'], ['Terminées', '#/completed', 'checkCircle']]
+      items.push(...[['Boîte de réception', '#/inbox', 'inbox'], ['Terminées', '#/completed', 'checkCircle']]
         .map(([label, href, ic]) => ({ label, href, icon: ic })));
     } else {
       const f = fold(q);
@@ -578,7 +574,7 @@ function openSettings() {
     : '<div class="view-sub" style="margin:0 0 6px">Non connectées.</div><a class="btn" href="#/notes" data-close>Connecter mes notes</a>'}</div>
       <div><div class="menu-sub" style="padding-left:0">Données</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-export>${icon('download', 16)} Exporter</button><button class="btn" data-import>${icon('upload', 16)} Importer</button><input type="file" accept="application/json,.json" hidden></div>
-        <div class="view-sub" style="margin:6px 0 0">Raccourcis : <b>Q</b> ajout rapide · <b>/</b> recherche · <b>G</b> puis <b>I</b>/<b>T</b>/<b>U</b>/<b>N</b> pour aller à Boîte de réception/Aujourd'hui/À venir/Notes · dans une note : <b>Ctrl+B</b>/<b>I</b>/<b>K</b>, <b>Ctrl+Z</b> · <b>M</b> menu.</div></div>
+        <div class="view-sub" style="margin:6px 0 0">Raccourcis : <b>Q</b> ajout rapide · <b>/</b> recherche · <b>G</b> puis <b>I</b>/<b>N</b> pour aller à Boîte de réception/Notes · dans une note : <b>Ctrl+B</b>/<b>I</b>/<b>K</b>, <b>Ctrl+Z</b> · <b>M</b> menu.</div></div>
       <div style="display:flex;gap:6px"><button class="btn danger" data-logout>${icon('logout', 16)} Se déconnecter</button></div>
     </div>`, { sheet: true });
   m.root.addEventListener('click', (e) => {
@@ -792,7 +788,7 @@ function onKey(e) {
   if (typing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.backdrop')) return;
   if (gPending) {
     gPending = false;
-    const dest = { i: '#/inbox', t: '#/today', u: '#/upcoming', f: '#/filters', n: lastNotesHash() }[e.key];
+    const dest = { i: '#/inbox', f: '#/filters', n: lastNotesHash() }[e.key];
     if (dest) { e.preventDefault(); go(dest); }
     return;
   }
