@@ -176,6 +176,7 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.markwon.core)
+    implementation(libs.markwon.linkify)
     implementation(libs.markwon.strikethrough)
     implementation(libs.markwon.tasklist)
     implementation(libs.lielugit.updater)

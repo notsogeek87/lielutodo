@@ -290,3 +290,14 @@ test('intégration : synchro, partage et écriture croisée contre un vrai Jopli
   await assert.rejects(bad.delta(null), (e) => e.name === 'JoplinAuthError' || e.constructor.name === 'JoplinAuthError');
   await assert.rejects(joplinLogin(IT, u1, 'mauvais'), /incorrect|Trop/);
 });
+
+// Les URL collées deviennent des liens sans toucher au code ni aux destinations Markdown.
+{
+  const html = md.renderMarkdown('Voir (https://lielu.eu/wiki/Test_(exemple)?a=1&b=2). [**Site**](https://lielu.eu/a_b_c) `https://lielu.eu/code`');
+  assert.ok(html.includes('href="https://lielu.eu/wiki/Test_(exemple)?a=1&amp;b=2"'));
+  assert.ok(html.includes('rel="noopener noreferrer">https://lielu.eu/wiki/Test_(exemple)?a=1&amp;b=2</a>).'));
+  assert.ok(html.includes('href="https://lielu.eu/a_b_c"'));
+  assert.ok(html.includes('<strong>Site</strong></a>'));
+  assert.ok(html.includes('<code>https://lielu.eu/code</code>'));
+  assert.equal((html.match(/<a /g) || []).length, 2);
+}

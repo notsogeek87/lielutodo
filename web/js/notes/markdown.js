@@ -1,6 +1,8 @@
 // Édition Markdown de la saisie d'une note (port de MarkdownEditing.kt : mêmes règles, mêmes cas de test) et rendu
 // de l'aperçu. Une valeur = { text, start, end } (sélection du <textarea>).
 
+import { externalLink, linkifyEscaped } from '../richtext.js';
+
 const BLOCK = /^(\s*)(#{1,6} |[-*+] \[[ xX]] |[-*+] |\d+[.)] |> )/;
 const LIST_LINE = /^(\s*)([-*+] \[[ xX]] |[-*+] |(\d+)([.)]) |> )(.*)$/;
 export const HEADING = '## ';
@@ -134,6 +136,13 @@ export function plainPreview(body, max = 160) {
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const safeUrl = (u) => (/^(https?:|mailto:)/i.test(u) ? u : '#');
 
+const format = (s) => s
+  .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+  .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+  .replace(/~~([^~]+)~~/g, '<del>$1</del>')
+  .replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>')
+  .replace(/(^|[^\w])_([^_]+)_(?=$|[^\w])/g, '$1<em>$2</em>');
+
 function inline(text) {
   const codes = [];
   const tokens = []; // images et liens de ressources : à l'abri du gras/italique (attributs alt, ids)
@@ -145,13 +154,11 @@ function inline(text) {
     .replace(/!\[([^\]]*)]\((https?:[^)\s]+)\)/g, (_, alt, url) => keep(`<img class="md-img" src="${url}" alt="${alt}" loading="lazy">`))
     // Autre pièce jointe Joplin : lien ouvert depuis le serveur.
     .replace(/\[([^\]]+)]\(:\/([0-9a-fA-F]{32})\)/g, (_, label, id) => keep(`<a href="#" data-jres-link="${id.toLowerCase()}">${label}</a>`))
-    .replace(/\[([^\]]+)]\(([^)\s]+)\)/g, (_, label, url) => `<a href="${safeUrl(url.replace(/&amp;/g, '&'))}" target="_blank" rel="noopener noreferrer">${label}</a>`)
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/__([^_]+)__/g, '<strong>$1</strong>')
-    .replace(/~~([^~]+)~~/g, '<del>$1</del>')
-    .replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>')
-    .replace(/(^|[^\w])_([^_]+)_(?=$|[^\w])/g, '$1<em>$2</em>');
-  return s
+    .replace(/&lt;(https?:\/\/[^\s]+?)&gt;/gi, (_, url) => keep(externalLink(url)))
+    .replace(/\[([^\]]+)]\(([^)\s]+)\)/g, (_, label, url) => keep(externalLink(safeUrl(url), format(label))));
+  s = linkifyEscaped(s, (url) => keep(externalLink(url)));
+
+  return format(s)
     .replace(/\u0001(\d+)\u0001/g, (_, i) => tokens[Number(i)])
     .replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[Number(i)]}</code>`);
 }

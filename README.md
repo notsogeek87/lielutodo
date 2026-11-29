@@ -12,6 +12,12 @@ Les échéances sont triées de la plus ancienne à la plus récente pour les t�
 à la plus ancienne pour les terminées. À échéance identique, la date de création la plus récente passe en premier.
 Dans chaque groupe, les tâches sans échéance sont affichées à la fin, par date de création décroissante.
 
+## Ouvrir un lien
+
+Sur Android et sur le web, les adresses web du titre et de la description d’une tâche apparaissent sous la
+description. Les adresses des commentaires sont aussi cliquables. Dans une note, ouvrez l’aperçu pour suivre
+une adresse web collée directement ou un lien Markdown.
+
 ## Documentation
 
 Toute la documentation est dans [`docs/`](docs/README.md) : architecture, API/syntaxes, guides, legacy.

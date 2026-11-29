@@ -2,6 +2,7 @@
 import { colorOf, isRecurring, todoistLevel, vikunjaPriority } from './model.js';
 import { dueKind, dueText, repeatLabel, timeText } from './dates.js';
 import { icon } from './icons.js';
+import { externalLink, linkifyText, textLinks } from './richtext.js';
 import {
   $, $$, confirmDialog, esc, menu, modal, pickAssignees, pickDate, pickLabels, PRIORITY_ITEMS, toast, userName,
 } from './ui.js';
@@ -34,6 +35,7 @@ export function openDetail(ctx, taskId) {
       <div class="detail">
         <div class="d-main">
           <div data-region="head"></div>
+          <div class="task-links" data-region="links"></div>
           <div data-region="subs"></div>
           <div class="d-section">${icon('comment', 16)} Commentaires</div>
           <div data-region="comments"></div>
@@ -63,6 +65,14 @@ export function openDetail(ctx, taskId) {
     $$('textarea', rootEl).forEach(autosize);
   }
 
+  function drawLinks() {
+    const text = `${$('.d-title', rootEl).value}\n${$('.d-desc', rootEl).value}`;
+    const region = $('[data-region=links]', rootEl);
+    if (region.dataset.text === text) return;
+    region.dataset.text = text;
+    region.innerHTML = textLinks(text).map((url) => externalLink(url)).join('');
+  }
+
   function drawSubs(t) {
     const subs = store.state.tasks.filter((x) => x.parentId === t.id);
     const open = subs.filter((s) => !s.done);
@@ -76,7 +86,7 @@ export function openDetail(ctx, taskId) {
   function drawComments(t) {
     const list = store.state.comments[t.id] || [];
     $('[data-region=comments]', rootEl).innerHTML = list.length
-      ? list.map((c) => `<div class="comment"><span class="avatar">${esc((c.author || '?').slice(0, 1).toUpperCase())}</span><div><div class="c-meta"><b>${esc(c.author)}</b>${c.created ? esc(dueText(c.created)) + (c.created ? ' ' + esc(timeText(c.created)) : '') : ''}</div><div class="c-text">${esc(c.text)}</div></div></div>`).join('')
+      ? list.map((c) => `<div class="comment"><span class="avatar">${esc((c.author || '?').slice(0, 1).toUpperCase())}</span><div><div class="c-meta"><b>${esc(c.author)}</b>${c.created ? esc(dueText(c.created)) + (c.created ? ' ' + esc(timeText(c.created)) : '') : ''}</div><div class="c-text">${linkifyText(c.text)}</div></div></div>`).join('')
       : '<div class="c-meta" style="color:var(--faint)">Aucun commentaire.</div>';
   }
 
@@ -101,6 +111,7 @@ export function openDetail(ctx, taskId) {
     drawCrumb(t);
     if (!focusIn('[data-region=head]')) drawHead(t);
     else $('.check', rootEl).classList.toggle('is-done', t.done);
+    drawLinks();
     if (!focusIn('[data-region=subs]')) drawSubs(t);
     if (!focusIn('[data-region=side]')) drawSide(t);
     drawComments(t);
@@ -136,7 +147,10 @@ export function openDetail(ctx, taskId) {
       if (e.target.value !== t.description) patch({ description: e.target.value });
     }
   });
-  rootEl.addEventListener('input', (e) => { if (e.target.matches('textarea')) autosize(e.target); });
+  rootEl.addEventListener('input', (e) => {
+    if (e.target.matches('textarea')) autosize(e.target);
+    if (e.target.matches('.d-title, .d-desc')) drawLinks();
+  });
   rootEl.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.classList.contains('d-title')) { e.preventDefault(); e.target.blur(); }
   });

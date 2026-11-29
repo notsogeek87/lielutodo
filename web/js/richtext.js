@@ -40,3 +40,32 @@ export const htmlForServer = (text, serverHtml) =>
 const encodeEntities = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const decodeEntities = (s) => s.replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
   .replace(/&#39;/g, "'").replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
+
+// Le texte est déjà échappé pour HTML. Les entités de guillemets délimitent les adresses.
+export const linkifyEscaped = (html, render) => html.replace(
+  /https?:\/\/(?:(?!&(?:lt|gt|quot|#39);)[^\s<>"'\u0000\u0001])+/gi,
+  (match) => {
+    let url = match.replace(/[.,:!?*\]]+$/, '');
+    let excess = url.split(')').length - url.split('(').length;
+    while (url.endsWith(')') && excess > 0) {
+      excess--;
+      url = url.slice(0, -1).replace(/[.,:!?*\]]+$/, '');
+    }
+    return !/^https?:\/\/$/i.test(url)
+      ? render(url) + match.slice(url.length)
+      : match;
+  },
+);
+
+export const externalLink = (url, label = url) =>
+  `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+
+const escapeText = (text) => encodeEntities(text).replace(/'/g, '&#39;');
+
+export const linkifyText = (text) => linkifyEscaped(escapeText(text), externalLink);
+
+export function textLinks(text) {
+  const links = new Set();
+  linkifyEscaped(escapeText(text), (url) => { links.add(url); return url; });
+  return [...links];
+}

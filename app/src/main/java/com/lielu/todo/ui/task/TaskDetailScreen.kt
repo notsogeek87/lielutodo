@@ -296,28 +296,10 @@ fun TaskDetailScreen(
                 modifier = Modifier.fillMaxWidth().padding(start = 52.dp, end = 4.dp, bottom = 8.dp),
                 minLines = 2,
             )
-            // Les liens de la description s'ouvrent d'un toucher (le champ reste éditable pour les modifier).
-            extractLinks(description).forEach { link ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { openLink(context, link) }
-                            .padding(start = 52.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
-                ) {
-                    Icon(Icons.Filled.Link, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text(
-                        text = link,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        textDecoration = TextDecoration.Underline,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                }
-            }
+            TaskLinks(
+                (extractLinks(title) + extractLinks(description)).distinct(),
+                modifier = Modifier.padding(start = 52.dp, end = 16.dp),
+            )
 
             val due = task.dueDate
             // Une seule date visible : l'échéance, sinon le rappel qui en tient lieu (tâche avec rappel seul).
@@ -475,6 +457,7 @@ fun TaskDetailScreen(
                     )
                     // Déjà converti en texte à la lecture (Vikunja stocke du HTML, voir RichText.kt).
                     Text(c.text, style = MaterialTheme.typography.bodyMedium)
+                    TaskLinks(extractLinks(c.text))
                     Row {
                         androidx.compose.material3.TextButton(onClick = {
                             editText = c.text
@@ -704,6 +687,35 @@ private enum class Dialog { DATE, DUE_TIME, LABELS, REPEAT, REMINDERS, REMINDER_
 /** Rappel absolu d'une tâche sans échéance : c'est lui que la ligne « Date et heure » affiche comme date. */
 private fun Reminder.isStandIn(task: Task): Boolean =
     task.dueDate == null && relativeTo.isBlank() && at != null && at == task.plannedAt
+
+@Composable
+private fun TaskLinks(
+    links: List<String>,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    links.forEach { link ->
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .clickable { openLink(context, link) }
+                    .padding(top = 6.dp, bottom = 6.dp),
+        ) {
+            Icon(Icons.Filled.Link, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text(
+                text = link,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                textDecoration = TextDecoration.Underline,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+    }
+}
 
 @Composable
 private fun SectionTitle(text: String) {

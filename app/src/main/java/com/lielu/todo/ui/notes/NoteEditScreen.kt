@@ -2,6 +2,7 @@ package com.lielu.todo.ui.notes
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.text.util.Linkify
 import android.widget.TextView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
@@ -90,6 +91,7 @@ import io.noties.markwon.Markwon
 import io.noties.markwon.SoftBreakAddsNewLinePlugin
 import io.noties.markwon.ext.strikethrough.StrikethroughPlugin
 import io.noties.markwon.ext.tasklist.TaskListPlugin
+import io.noties.markwon.linkify.LinkifyPlugin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -399,6 +401,7 @@ private fun NotePreview(
                 // Un retour à la ligne simple reste un retour à la ligne, comme dans l'éditeur, Joplin et le site.
                 .usePlugin(SoftBreakAddsNewLinePlugin.create())
                 .usePlugin(StrikethroughPlugin.create())
+                .usePlugin(LinkifyPlugin.create(Linkify.WEB_URLS))
                 .usePlugin(TaskListPlugin.create(linkColor, outlineColor, checkColor))
                 .build()
         }
