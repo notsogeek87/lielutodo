@@ -1,0 +1,41 @@
+name: Deploy LieluTodo Web
+
+on:
+  workflow_run:
+    workflows: [Build]
+    branches: [main]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: lielutodo-web-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DEPLOY_KEY: ${{ secrets.LIELUTODO_DEPLOY_KEY }}
+      KNOWN_HOSTS: ${{ secrets.LIELUTODO_KNOWN_HOSTS }}
+    steps:
+      - name: Déclencher le déploiement sur le VPS
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_KEY:?Secret LIELUTODO_DEPLOY_KEY manquant}"
+          : "${KNOWN_HOSTS:?Secret LIELUTODO_KNOWN_HOSTS manquant}"
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$work/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$work/known_hosts"
+          ssh -n -T -i "$work/key" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" \
+            lielutodo-deploy@todo.lielu.eu deploy
+          curl -fsS --max-time 20 -o /dev/null https://todo.lielu.eu/
