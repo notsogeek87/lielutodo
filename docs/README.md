@@ -12,6 +12,7 @@ Pour qui : toute personne (ou Claude) qui développe ou maintient LieluTodo, cli
 - [Syntaxe d'ajout rapide](api/quick-add-syntax.md) — langage naturel reconnu (APK et web).
 
 ## Guides
+- [Déployer LieluTodo Web sur le VPS](guides/deploiement-web-vps.md)
 - [Développement, tests et CI](guides/developpement-et-ci.md)
 - [Ajouter un nouveau type d'écriture hors ligne](guides/ajouter-une-ecriture-hors-ligne.md)
 
