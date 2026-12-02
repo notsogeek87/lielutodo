@@ -53,7 +53,8 @@ internal fun updateNextTaskWidget(
     options: Bundle = manager.getAppWidgetOptions(id),
 ) {
     val config = WidgetConfigStore(context).get(id, nextTaskWidgetDefaults)
-    val state = (context.applicationContext as LieluApplication).container.todoRepository.state.value
+    val app = context.applicationContext as LieluApplication
+    val state = app.container.todoRepository.state.value
     val today = LocalDate.now()
     val tasks = widgetTasks(state.tasks, today, config, state.projects, state.inboxId, state.userId)
     val current = tasks.firstOrNull { it.id == config.pinnedTaskId } ?: tasks.firstOrNull()
