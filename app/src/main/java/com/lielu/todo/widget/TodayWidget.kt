@@ -217,44 +217,39 @@ private class TodayWidgetFactory(
     override fun getCount() = items.size
 
     override fun getViewAt(position: Int): RemoteViews {
-        val task = items.getOrNull(position) ?: return RemoteViews(context.packageName, R.layout.widget_item)
+        val layout = if (featuredFirst) R.layout.widget_next_featured else R.layout.widget_item
+        val task = items.getOrNull(position) ?: return RemoteViews(context.packageName, layout)
         val config = config()
-        if (featuredFirst && position == 0) return featuredTaskViews(context, task, config)
-        val views = RemoteViews(context.packageName, R.layout.widget_item)
-        views.setTextViewText(R.id.item_title, task.title)
-        views.setTextViewTextSize(R.id.item_title, TypedValue.COMPLEX_UNIT_SP, scaled(ITEM_SP, config))
-        views.setTextViewTextSize(R.id.item_due, TypedValue.COMPLEX_UNIT_SP, scaled(DUE_SP, config))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val dynamic = config.dynamicColors
-            val titleColor =
-                when {
-                    dynamic -> R.color.widget_dynamic_text
-                    featuredFirst -> R.color.next_on_card
-                    else -> R.color.widget_text
-                }
-            val dueColor =
-                when {
-                    dynamic -> R.color.widget_dynamic_secondary
-                    featuredFirst -> R.color.next_on_card
-                    else -> R.color.widget_text_secondary
-                }
-            views.setColorStateList(R.id.item_title, "setTextColor", titleColor)
-            views.setColorStateList(R.id.item_due, "setTextColor", dueColor)
-            views.setColorStateList(
-                R.id.item_check,
-                "setImageTintList",
-                if (dynamic) R.color.widget_dynamic_secondary else 0,
-            )
-        } else if (featuredFirst) {
-            val color = context.getColor(R.color.next_on_card)
-            views.setTextColor(R.id.item_title, color)
-            views.setTextColor(R.id.item_due, color)
-        }
         val subtitle =
             widgetSubtitle(
                 task.plannedAt?.let { dueLabel(it, LocalDate.now()) },
                 widgetProjectLabel(task, projects, inboxId),
             )
+        if (featuredFirst) {
+            return nextTaskViews(context, task.id, task.title, subtitle, config, featured = position == 0)
+        }
+        val views = RemoteViews(context.packageName, layout)
+        views.setTextViewText(R.id.item_title, task.title)
+        views.setTextViewTextSize(R.id.item_title, TypedValue.COMPLEX_UNIT_SP, scaled(ITEM_SP, config))
+        views.setTextViewTextSize(R.id.item_due, TypedValue.COMPLEX_UNIT_SP, scaled(DUE_SP, config))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val dynamic = config.dynamicColors
+            views.setColorStateList(
+                R.id.item_title,
+                "setTextColor",
+                if (dynamic) R.color.widget_dynamic_text else R.color.widget_text,
+            )
+            views.setColorStateList(
+                R.id.item_due,
+                "setTextColor",
+                if (dynamic) R.color.widget_dynamic_secondary else R.color.widget_text_secondary,
+            )
+            views.setColorStateList(
+                R.id.item_check,
+                "setImageTintList",
+                if (dynamic) R.color.widget_dynamic_secondary else 0,
+            )
+        }
         views.setTextViewText(R.id.item_due, subtitle)
         views.setViewVisibility(R.id.item_due, if (subtitle.isEmpty()) View.GONE else View.VISIBLE)
         views.setOnClickFillInIntent(R.id.item_check, widgetTaskIntent(task.id, complete = true))
@@ -264,7 +259,7 @@ private class TodayWidgetFactory(
 
     override fun getLoadingView(): RemoteViews? = null
 
-    override fun getViewTypeCount() = if (featuredFirst) 2 else 1
+    override fun getViewTypeCount() = 1
 
     override fun getItemId(position: Int) = items.getOrNull(position)?.id ?: position.toLong()
 

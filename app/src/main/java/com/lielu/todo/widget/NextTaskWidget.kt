@@ -10,11 +10,9 @@ import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import com.lielu.todo.MainActivity
 import com.lielu.todo.QuickAddActivity
 import com.lielu.todo.R
-import com.lielu.todo.data.model.Task
-import com.lielu.todo.ui.common.dueLabel
-import java.time.LocalDate
 
 internal val nextTaskWidgetDefaults =
     WidgetConfig(period = WidgetPeriod.ALL, opacityPercent = 94, addSize = WidgetAddSize.MEDIUM, dynamicColors = true)
@@ -60,6 +58,15 @@ internal fun updateNextTaskWidget(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
         ),
     )
+    views.setOnClickPendingIntent(
+        R.id.next_heading,
+        PendingIntent.getActivity(
+            context,
+            2,
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        ),
+    )
     val addAction =
         PendingIntent.getActivity(
             context,
@@ -76,7 +83,6 @@ internal fun updateNextTaskWidget(
         val dynamic = config.dynamicColors
         val background = if (dynamic) R.drawable.widget_background_dynamic else R.drawable.next_widget_background
         views.setImageViewResource(R.id.next_bg, background)
-        views.setInt(R.id.next_bg, "setImageAlpha", config.opacityPercent * 255 / 100)
         val primary = if (dynamic) R.color.next_dynamic_action else 0
         val onPrimary = if (dynamic) R.color.next_dynamic_on_action else R.color.next_on_action
         val caption = if (dynamic) R.color.widget_dynamic_background else 0
@@ -96,18 +102,22 @@ internal fun updateNextTaskWidget(
     manager.notifyAppWidgetViewDataChanged(id, R.id.next_list)
 }
 
-internal fun featuredTaskViews(
+internal fun nextTaskViews(
     context: Context,
-    task: Task,
+    taskId: Long,
+    title: String,
+    subtitle: String,
     config: WidgetConfig,
+    featured: Boolean,
 ): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.widget_next_featured)
-    views.setTextViewText(R.id.next_title, task.title)
-    views.setTextViewText(R.id.next_due, task.plannedAt?.let { dueLabel(it, LocalDate.now()) })
-    views.setViewVisibility(R.id.next_due, if (task.plannedAt == null) View.GONE else View.VISIBLE)
-    views.setTextViewTextSize(R.id.next_title, TypedValue.COMPLEX_UNIT_SP, 20f * config.fontPercent / 100)
-    views.setOnClickFillInIntent(R.id.next_task, widgetTaskIntent(task.id, complete = false))
-    views.setOnClickFillInIntent(R.id.next_complete, widgetTaskIntent(task.id, complete = true))
+    val titleSize = if (featured) 18f else 15f
+    views.setTextViewText(R.id.next_title, title)
+    views.setTextViewText(R.id.next_due, subtitle)
+    views.setViewVisibility(R.id.next_due, if (subtitle.isEmpty()) View.GONE else View.VISIBLE)
+    views.setTextViewTextSize(R.id.next_title, TypedValue.COMPLEX_UNIT_SP, titleSize * config.fontPercent / 100)
+    views.setOnClickFillInIntent(R.id.next_task, widgetTaskIntent(taskId, complete = false))
+    views.setOnClickFillInIntent(R.id.next_complete, widgetTaskIntent(taskId, complete = true))
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val dynamic = config.dynamicColors
         val card = if (dynamic) R.color.next_dynamic_card else 0
