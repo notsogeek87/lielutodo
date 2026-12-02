@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -57,7 +58,29 @@ fun updateTodayWidget(
     views.setTextViewText(R.id.widget_title, projectTitle ?: config.period.title)
     views.setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_SP, scaled(TITLE_SP, config))
     views.setTextViewTextSize(R.id.widget_empty, TypedValue.COMPLEX_UNIT_SP, scaled(EMPTY_SP, config))
+    val dynamic = config.dynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    views.setImageViewResource(
+        R.id.widget_bg,
+        if (dynamic) R.drawable.widget_background_dynamic else R.drawable.widget_background,
+    )
     views.setInt(R.id.widget_bg, "setImageAlpha", config.opacityPercent * MAX_ALPHA / PERCENT)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        views.setColorStateList(
+            R.id.widget_title,
+            "setTextColor",
+            if (dynamic) R.color.widget_dynamic_accent else R.color.widget_accent,
+        )
+        views.setColorStateList(
+            R.id.widget_empty,
+            "setTextColor",
+            if (dynamic) R.color.widget_dynamic_secondary else R.color.widget_text_secondary,
+        )
+        views.setColorStateList(
+            R.id.widget_divider,
+            "setBackgroundTintList",
+            if (dynamic) R.color.widget_dynamic_stroke else 0,
+        )
+    }
     val adapter =
         Intent(context, TodayWidgetService::class.java).apply {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
@@ -74,15 +97,35 @@ fun updateTodayWidget(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
         ),
     )
-    views.setOnClickPendingIntent(
-        R.id.widget_add,
+    val addAction =
         PendingIntent.getActivity(
             context,
             1,
             Intent(context, QuickAddActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        ),
-    )
+        )
+    val addButtons =
+        mapOf(
+            WidgetAddSize.SMALL to R.id.widget_add_small,
+            WidgetAddSize.MEDIUM to R.id.widget_add_medium,
+            WidgetAddSize.LARGE to R.id.widget_add,
+        )
+    addButtons.forEach { (size, buttonId) ->
+        views.setViewVisibility(buttonId, if (size == config.addSize) View.VISIBLE else View.GONE)
+        views.setOnClickPendingIntent(buttonId, addAction)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            views.setColorStateList(
+                buttonId,
+                "setBackgroundTintList",
+                if (dynamic) R.color.widget_dynamic_button else 0,
+            )
+            views.setColorStateList(
+                buttonId,
+                "setImageTintList",
+                if (dynamic) R.color.widget_dynamic_button_icon else 0,
+            )
+        }
+    }
     views.setOnClickPendingIntent(
         R.id.widget_title,
         PendingIntent.getActivity(
@@ -168,6 +211,24 @@ private class TodayWidgetFactory(
         views.setTextViewText(R.id.item_title, task.title)
         views.setTextViewTextSize(R.id.item_title, TypedValue.COMPLEX_UNIT_SP, scaled(ITEM_SP, config))
         views.setTextViewTextSize(R.id.item_due, TypedValue.COMPLEX_UNIT_SP, scaled(DUE_SP, config))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val dynamic = config.dynamicColors
+            views.setColorStateList(
+                R.id.item_title,
+                "setTextColor",
+                if (dynamic) R.color.widget_dynamic_text else R.color.widget_text,
+            )
+            views.setColorStateList(
+                R.id.item_due,
+                "setTextColor",
+                if (dynamic) R.color.widget_dynamic_secondary else R.color.widget_text_secondary,
+            )
+            views.setColorStateList(
+                R.id.item_check,
+                "setImageTintList",
+                if (dynamic) R.color.widget_dynamic_secondary else 0,
+            )
+        }
         val subtitle =
             widgetSubtitle(
                 task.plannedAt?.let { dueLabel(it, LocalDate.now()) },

@@ -17,6 +17,14 @@ enum class WidgetPeriod(
     ALL("Toutes, sans limite de date", "Toutes"),
 }
 
+enum class WidgetAddSize(
+    val label: String,
+) {
+    SMALL("Petit"),
+    MEDIUM("Moyen"),
+    LARGE("Grand"),
+}
+
 /** Choix de l'utilisateur pour un widget liste. [projectId] 0 = tous les projets, [PERSONAL_PROJECT] = tâches personnelles. */
 data class WidgetConfig(
     val period: WidgetPeriod = WidgetPeriod.OVERDUE_TODAY,
@@ -26,6 +34,8 @@ data class WidgetConfig(
     val fontPercent: Int = DEFAULT_FONT_PERCENT,
     /** Opacité du fond en % (0 = fond invisible). */
     val opacityPercent: Int = DEFAULT_OPACITY_PERCENT,
+    val addSize: WidgetAddSize = WidgetAddSize.LARGE,
+    val dynamicColors: Boolean = false,
 )
 
 /** Valeur de [WidgetConfig.projectId] : boîte de réception + tâches affectées à l'utilisateur dans les autres projets. */
@@ -33,9 +43,6 @@ const val PERSONAL_PROJECT = -2L
 
 const val DEFAULT_FONT_PERCENT = 100
 const val DEFAULT_OPACITY_PERCENT = 100
-
-/** En dessous, le texte devient illisible sur un fond d'écran chargé. */
-const val MIN_OPACITY_PERCENT = 60
 
 /** Tâches du widget : filtrées selon [config], triées comme dans l'app : date prévue (échéance, sinon rappel ; sans date en dernier), priorité, position. */
 fun widgetTasks(

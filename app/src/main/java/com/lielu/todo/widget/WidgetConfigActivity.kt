@@ -2,6 +2,7 @@ package com.lielu.todo.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -126,8 +127,28 @@ private fun WidgetConfigScreen(
             Slider(
                 value = config.opacityPercent.toFloat(),
                 onValueChange = { onChange(config.copy(opacityPercent = it.roundToInt())) },
-                valueRange = MIN_OPACITY_PERCENT.toFloat()..100f,
+                valueRange = 0f..100f,
             )
+            Text(
+                "Taille du bouton +",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            WidgetAddSize.entries.forEach { size ->
+                ChoiceRow(size.label, config.addSize == size) { onChange(config.copy(addSize = size)) }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Couleurs adaptatives Android", modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = config.dynamicColors,
+                        onCheckedChange = { onChange(config.copy(dynamicColors = it)) },
+                    )
+                }
+            }
             if (config.projectId > 0L) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),

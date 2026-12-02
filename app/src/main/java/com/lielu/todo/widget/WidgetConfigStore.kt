@@ -21,7 +21,11 @@ class WidgetConfigStore(
                     .getInt(
                         "opacity_$widgetId",
                         DEFAULT_OPACITY_PERCENT,
-                    ).coerceAtLeast(MIN_OPACITY_PERCENT),
+                    ).coerceIn(0, 100),
+            addSize =
+                WidgetAddSize.entries.firstOrNull { it.name == prefs.getString("add_size_$widgetId", null) }
+                    ?: WidgetAddSize.LARGE,
+            dynamicColors = prefs.getBoolean("dynamic_colors_$widgetId", false),
         )
 
     fun set(
@@ -35,6 +39,8 @@ class WidgetConfigStore(
             .putBoolean("sub_$widgetId", config.includeSubProjects)
             .putInt("font_$widgetId", config.fontPercent)
             .putInt("opacity_$widgetId", config.opacityPercent)
+            .putString("add_size_$widgetId", config.addSize.name)
+            .putBoolean("dynamic_colors_$widgetId", config.dynamicColors)
             .apply()
     }
 
@@ -47,6 +53,8 @@ class WidgetConfigStore(
                 .remove("sub_$it")
                 .remove("font_$it")
                 .remove("opacity_$it")
+                .remove("add_size_$it")
+                .remove("dynamic_colors_$it")
         }
         editor.apply()
     }
