@@ -32,14 +32,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lielu.todo.LieluApplication
 import com.lielu.todo.data.model.Project
+import com.lielu.todo.data.model.Task
 import com.lielu.todo.ui.theme.ThemedContent
+import java.time.LocalDate
 import kotlin.math.roundToInt
 
 /**
  * Configuration d'un widget liste, ouverte à son ajout (et par appui long > « Reconfigurer ») : l'utilisateur choisit
  * la période des tâches affichées (jusqu'à « sans limite ») et le projet (ou tous).
  */
-class WidgetConfigActivity : ComponentActivity() {
+open class WidgetConfigActivity : ComponentActivity() {
+    protected open val nextTask = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val widgetId =
@@ -55,15 +59,28 @@ class WidgetConfigActivity : ComponentActivity() {
         setContent {
             ThemedContent(container.settingsRepository) {
                 val state by container.todoRepository.state.collectAsStateWithLifecycle()
-                var config by remember { mutableStateOf(store.get(widgetId)) }
+                val defaults = if (nextTask) nextTaskWidgetDefaults else WidgetConfig()
+                var config by remember { mutableStateOf(store.get(widgetId, defaults)) }
+                val pinnableTasks =
+                    if (nextTask) {
+                        widgetTasks(state.tasks, LocalDate.now(), config, state.projects, state.inboxId, state.userId)
+                    } else {
+                        emptyList()
+                    }
                 WidgetConfigScreen(
                     config = config,
                     projects = state.projects.filter { !it.isArchived }.sortedBy { it.title.lowercase() },
                     inboxId = state.inboxId,
+                    pinnableTasks = pinnableTasks.takeIf { nextTask },
                     onChange = { config = it },
                     onSave = {
                         store.set(widgetId, config)
-                        updateTodayWidget(this, AppWidgetManager.getInstance(this), widgetId)
+                        val manager = AppWidgetManager.getInstance(this)
+                        if (nextTask) {
+                            updateNextTaskWidget(this, manager, widgetId)
+                        } else {
+                            updateTodayWidget(this, manager, widgetId)
+                        }
                         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
                         finish()
                     },
@@ -73,11 +90,16 @@ class WidgetConfigActivity : ComponentActivity() {
     }
 }
 
+class NextTaskWidgetConfigActivity : WidgetConfigActivity() {
+    override val nextTask = true
+}
+
 @androidx.compose.runtime.Composable
 private fun WidgetConfigScreen(
     config: WidgetConfig,
     projects: List<Project>,
     inboxId: Long,
+    pinnableTasks: List<Task>?,
     onChange: (WidgetConfig) -> Unit,
     onSave: () -> Unit,
 ) {
@@ -89,7 +111,10 @@ private fun WidgetConfigScreen(
                     .padding(horizontal = 20.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text("Configurer le widget", style = MaterialTheme.typography.headlineSmall)
+            Text(
+                if (pinnableTasks == null) "Configurer le widget" else "Prochaine tâche",
+                style = MaterialTheme.typography.headlineSmall,
+            )
             Text(
                 "Tâches affichées",
                 style = MaterialTheme.typography.titleMedium,
@@ -108,6 +133,9 @@ private fun WidgetConfigScreen(
                     project.title,
                     config.projectId == project.id,
                 ) { onChange(config.copy(projectId = project.id)) }
+            }
+            if (pinnableTasks != null) {
+                PinnedTaskPicker(pinnableTasks, config.pinnedTaskId) { onChange(config.copy(pinnedTaskId = it)) }
             }
             Text(
                 "Taille du texte : ${config.fontPercent} %",
@@ -149,6 +177,9 @@ private fun WidgetConfigScreen(
                     )
                 }
             }
+            if (pinnableTasks != null && (!config.dynamicColors || Build.VERSION.SDK_INT < Build.VERSION_CODES.S)) {
+                Text("Accent fixe · Terracotta", style = MaterialTheme.typography.bodyMedium)
+            }
             if (config.projectId > 0L) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -178,5 +209,30 @@ private fun ChoiceRow(
     ) {
         RadioButton(selected = selected, onClick = onClick)
         Text(label)
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun PinnedTaskPicker(
+    tasks: List<Task>,
+    selectedId: Long,
+    onSelect: (Long) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedTitle = tasks.firstOrNull { it.id == selectedId }?.title ?: "Aucune"
+    Button(onClick = { expanded = !expanded }, modifier = Modifier.padding(top = 8.dp)) {
+        Text("Tâche épinglée : $selectedTitle")
+    }
+    if (expanded) {
+        ChoiceRow("Aucune", selectedId == 0L) {
+            onSelect(0)
+            expanded = false
+        }
+        tasks.forEach { task ->
+            ChoiceRow(task.title, selectedId == task.id) {
+                onSelect(task.id)
+                expanded = false
+            }
+        }
     }
 }

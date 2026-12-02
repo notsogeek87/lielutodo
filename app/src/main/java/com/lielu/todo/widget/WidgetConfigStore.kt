@@ -8,24 +8,28 @@ class WidgetConfigStore(
 ) {
     private val prefs = context.applicationContext.getSharedPreferences("widget_config", Context.MODE_PRIVATE)
 
-    fun get(widgetId: Int): WidgetConfig =
+    fun get(
+        widgetId: Int,
+        defaults: WidgetConfig = WidgetConfig(),
+    ): WidgetConfig =
         WidgetConfig(
             period =
                 WidgetPeriod.entries.firstOrNull { it.name == prefs.getString("period_$widgetId", null) }
-                    ?: WidgetPeriod.OVERDUE_TODAY,
+                    ?: defaults.period,
             projectId = prefs.getLong("project_$widgetId", 0),
             includeSubProjects = prefs.getBoolean("sub_$widgetId", true),
-            fontPercent = prefs.getInt("font_$widgetId", DEFAULT_FONT_PERCENT),
+            fontPercent = prefs.getInt("font_$widgetId", defaults.fontPercent),
             opacityPercent =
                 prefs
                     .getInt(
                         "opacity_$widgetId",
-                        DEFAULT_OPACITY_PERCENT,
+                        defaults.opacityPercent,
                     ).coerceIn(0, 100),
             addSize =
                 WidgetAddSize.entries.firstOrNull { it.name == prefs.getString("add_size_$widgetId", null) }
-                    ?: WidgetAddSize.LARGE,
-            dynamicColors = prefs.getBoolean("dynamic_colors_$widgetId", false),
+                    ?: defaults.addSize,
+            dynamicColors = prefs.getBoolean("dynamic_colors_$widgetId", defaults.dynamicColors),
+            pinnedTaskId = prefs.getLong("pinned_task_$widgetId", 0),
         )
 
     fun set(
@@ -41,6 +45,7 @@ class WidgetConfigStore(
             .putInt("opacity_$widgetId", config.opacityPercent)
             .putString("add_size_$widgetId", config.addSize.name)
             .putBoolean("dynamic_colors_$widgetId", config.dynamicColors)
+            .putLong("pinned_task_$widgetId", config.pinnedTaskId)
             .apply()
     }
 
@@ -55,6 +60,7 @@ class WidgetConfigStore(
                 .remove("opacity_$it")
                 .remove("add_size_$it")
                 .remove("dynamic_colors_$it")
+                .remove("pinned_task_$it")
         }
         editor.apply()
     }

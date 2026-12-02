@@ -295,6 +295,9 @@ fun refreshWidgets(context: Context) {
     manager.getAppWidgetIds(ComponentName(context, TodayWidgetProvider::class.java)).forEach {
         runCatching { updateTodayWidget(context, manager, it) }
     }
+    manager.getAppWidgetIds(ComponentName(context, NextTaskWidgetProvider::class.java)).forEach {
+        runCatching { updateNextTaskWidget(context, manager, it) }
+    }
     manager.getAppWidgetIds(ComponentName(context, ProductivityWidgetProvider::class.java)).forEach {
         manager.updateAppWidget(it, productivityViews(context))
     }

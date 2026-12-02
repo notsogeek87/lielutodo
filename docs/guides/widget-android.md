@@ -8,3 +8,11 @@ Choisissez vos réglages à l’ajout ou via **Reconfigurer** dans le menu d’a
 - **Couleurs adaptatives Android** utilise la palette système à partir d’Android 12. L’option est désactivée par défaut.
 
 Validez avec **Valider**.
+
+## Prochaine tâche
+
+Ajoutez **Prochaine tâche** depuis le sélecteur de widgets Android. Touchez le titre de la tâche pour ouvrir sa fiche, **Terminer** pour la cocher ou **+** pour ajouter une tâche. En agrandissant le widget, la ligne **Ensuite** affiche la tâche suivante.
+
+Dans **Reconfigurer**, choisissez le projet, la période, une éventuelle tâche épinglée, la taille du texte et du bouton + ainsi que l’opacité du fond. Les tâches ouvertes avec une échéance remontent par ordre chronologique. Les tâches sans date viennent ensuite. Une tâche épinglée passe devant tant qu’elle reste ouverte et correspond aux filtres.
+
+Sur Android 12 et versions suivantes, la palette Android est activée par défaut. Désactivez-la pour utiliser la palette terracotta. Sur les versions précédentes, cette palette fixe s’applique directement.

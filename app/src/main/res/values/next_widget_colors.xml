@@ -1,0 +1,7 @@
+<resources>
+    <color name="next_background">#FFECDF</color>
+    <color name="next_card">#FFC6B1</color>
+    <color name="next_on_card">#36140C</color>
+    <color name="next_action">#681E29</color>
+    <color name="next_on_action">#FFF1E7</color>
+</resources>

@@ -36,6 +36,7 @@ data class WidgetConfig(
     val opacityPercent: Int = DEFAULT_OPACITY_PERCENT,
     val addSize: WidgetAddSize = WidgetAddSize.LARGE,
     val dynamicColors: Boolean = false,
+    val pinnedTaskId: Long = 0,
 )
 
 /** Valeur de [WidgetConfig.projectId] : boîte de réception + tâches affectées à l'utilisateur dans les autres projets. */
