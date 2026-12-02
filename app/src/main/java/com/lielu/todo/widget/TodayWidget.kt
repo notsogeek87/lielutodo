@@ -156,12 +156,18 @@ class TodayWidgetService : RemoteViewsService() {
         TodayWidgetFactory(
             applicationContext,
             intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID),
+            intent.getBooleanExtra(EXTRA_FEATURED_FIRST, false),
         )
+
+    companion object {
+        const val EXTRA_FEATURED_FIRST = "featured_first"
+    }
 }
 
 private class TodayWidgetFactory(
     private val context: Context,
     private val widgetId: Int,
+    private val featuredFirst: Boolean,
 ) : RemoteViewsService.RemoteViewsFactory {
     // Remplacée d'un bloc (jamais modifiée) : le lanceur lit depuis un autre thread que celui qui recharge.
     @Volatile
@@ -174,6 +180,9 @@ private class TodayWidgetFactory(
     @Volatile
     private var inboxId = 0L
 
+    private fun config(): WidgetConfig =
+        WidgetConfigStore(context).get(widgetId, if (featuredFirst) nextTaskWidgetDefaults else WidgetConfig())
+
     private fun load() {
         // En cas d'erreur on garde la liste précédente plutôt que d'afficher un widget vide.
         runCatching {
@@ -182,15 +191,18 @@ private class TodayWidgetFactory(
                     .container.todoRepository.state.value
             projects = state.projects
             inboxId = state.inboxId
-            items =
+            val config = config()
+            val tasks =
                 widgetTasks(
                     state.tasks,
                     LocalDate.now(),
-                    WidgetConfigStore(context).get(widgetId),
+                    config,
                     state.projects,
                     state.inboxId,
                     state.userId,
                 )
+            val pinned = if (featuredFirst) tasks.firstOrNull { it.id == config.pinnedTaskId } else null
+            items = if (pinned == null) tasks else listOf(pinned) + tasks.filterNot { it.id == pinned.id }
         }
     }
 
@@ -206,28 +218,37 @@ private class TodayWidgetFactory(
 
     override fun getViewAt(position: Int): RemoteViews {
         val task = items.getOrNull(position) ?: return RemoteViews(context.packageName, R.layout.widget_item)
+        val config = config()
+        if (featuredFirst && position == 0) return featuredTaskViews(context, task, config)
         val views = RemoteViews(context.packageName, R.layout.widget_item)
-        val config = WidgetConfigStore(context).get(widgetId)
         views.setTextViewText(R.id.item_title, task.title)
         views.setTextViewTextSize(R.id.item_title, TypedValue.COMPLEX_UNIT_SP, scaled(ITEM_SP, config))
         views.setTextViewTextSize(R.id.item_due, TypedValue.COMPLEX_UNIT_SP, scaled(DUE_SP, config))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val dynamic = config.dynamicColors
-            views.setColorStateList(
-                R.id.item_title,
-                "setTextColor",
-                if (dynamic) R.color.widget_dynamic_text else R.color.widget_text,
-            )
-            views.setColorStateList(
-                R.id.item_due,
-                "setTextColor",
-                if (dynamic) R.color.widget_dynamic_secondary else R.color.widget_text_secondary,
-            )
+            val titleColor =
+                when {
+                    dynamic -> R.color.widget_dynamic_text
+                    featuredFirst -> R.color.next_on_card
+                    else -> R.color.widget_text
+                }
+            val dueColor =
+                when {
+                    dynamic -> R.color.widget_dynamic_secondary
+                    featuredFirst -> R.color.next_on_card
+                    else -> R.color.widget_text_secondary
+                }
+            views.setColorStateList(R.id.item_title, "setTextColor", titleColor)
+            views.setColorStateList(R.id.item_due, "setTextColor", dueColor)
             views.setColorStateList(
                 R.id.item_check,
                 "setImageTintList",
                 if (dynamic) R.color.widget_dynamic_secondary else 0,
             )
+        } else if (featuredFirst) {
+            val color = context.getColor(R.color.next_on_card)
+            views.setTextColor(R.id.item_title, color)
+            views.setTextColor(R.id.item_due, color)
         }
         val subtitle =
             widgetSubtitle(
@@ -236,33 +257,27 @@ private class TodayWidgetFactory(
             )
         views.setTextViewText(R.id.item_due, subtitle)
         views.setViewVisibility(R.id.item_due, if (subtitle.isEmpty()) View.GONE else View.VISIBLE)
-        views.setOnClickFillInIntent(
-            R.id.item_check,
-            Intent()
-                .putExtra(
-                    WidgetActionActivity.EXTRA_TASK_ID,
-                    task.id,
-                ).putExtra(WidgetActionActivity.EXTRA_COMPLETE, true),
-        )
-        views.setOnClickFillInIntent(
-            R.id.item_text,
-            Intent()
-                .putExtra(
-                    WidgetActionActivity.EXTRA_TASK_ID,
-                    task.id,
-                ).putExtra(WidgetActionActivity.EXTRA_COMPLETE, false),
-        )
+        views.setOnClickFillInIntent(R.id.item_check, widgetTaskIntent(task.id, complete = true))
+        views.setOnClickFillInIntent(R.id.item_text, widgetTaskIntent(task.id, complete = false))
         return views
     }
 
     override fun getLoadingView(): RemoteViews? = null
 
-    override fun getViewTypeCount() = 1
+    override fun getViewTypeCount() = if (featuredFirst) 2 else 1
 
     override fun getItemId(position: Int) = items.getOrNull(position)?.id ?: position.toLong()
 
     override fun hasStableIds() = true
 }
+
+internal fun widgetTaskIntent(
+    taskId: Long,
+    complete: Boolean,
+): Intent =
+    Intent()
+        .putExtra(WidgetActionActivity.EXTRA_TASK_ID, taskId)
+        .putExtra(WidgetActionActivity.EXTRA_COMPLETE, complete)
 
 /** Widget d'une seule ligne : ouvre l'ajout rapide. */
 class QuickAddWidgetProvider : AppWidgetProvider() {

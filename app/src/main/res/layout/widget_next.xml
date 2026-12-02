@@ -79,70 +79,29 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <LinearLayout
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="horizontal">
+            android:layout_weight="1">
 
-            <LinearLayout
-                android:id="@+id/next_task"
-                android:layout_width="0dp"
+            <ListView
+                android:id="@+id/next_list"
+                android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@drawable/next_widget_card"
-                android:gravity="center_vertical"
-                android:orientation="vertical"
-                android:paddingHorizontal="10dp">
-
-                <TextView
-                    android:id="@+id/next_due"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="@color/next_on_card"
-                    android:textSize="12sp"
-                    android:visibility="gone" />
-
-                <TextView
-                    android:id="@+id/next_title"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="2"
-                    android:text="@string/widget_next_empty"
-                    android:textColor="@color/next_on_card"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+                android:background="@drawable/next_widget_caption"
+                android:divider="@android:color/transparent"
+                android:dividerHeight="4dp" />
 
             <TextView
-                android:id="@+id/next_complete"
-                android:layout_width="76dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="2dp"
-                android:background="@drawable/next_widget_action"
+                android:id="@+id/next_empty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/next_widget_caption"
                 android:gravity="center"
-                android:text="@string/widget_next_complete"
-                android:textColor="@color/next_on_action"
-                android:textSize="12sp"
-                android:textStyle="bold"
+                android:padding="10dp"
+                android:text="@string/widget_next_empty"
+                android:textColor="@color/next_on_card"
                 android:visibility="gone" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/next_preview"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:background="@drawable/next_widget_caption"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="4dp"
-            android:textColor="@color/next_on_card"
-            android:textSize="13sp"
-            android:visibility="gone" />
+        </FrameLayout>
     </LinearLayout>
 </FrameLayout>
