@@ -81,16 +81,12 @@ internal fun updateNextTaskWidget(
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val dynamic = config.dynamicColors
-        val background = if (dynamic) R.drawable.widget_background_dynamic else R.drawable.next_widget_background
+        val background = if (dynamic) R.drawable.next_widget_glass_dynamic else R.drawable.next_widget_background
         views.setImageViewResource(R.id.next_bg, background)
         val primary = if (dynamic) R.color.next_dynamic_action else 0
         val onPrimary = if (dynamic) R.color.next_dynamic_on_action else R.color.next_on_action
-        val caption = if (dynamic) R.color.widget_dynamic_background else 0
         val onCaption = if (dynamic) R.color.widget_dynamic_text else R.color.next_on_card
-        views.setColorStateList(R.id.next_heading, "setBackgroundTintList", caption)
         views.setColorStateList(R.id.next_heading, "setTextColor", onCaption)
-        views.setColorStateList(R.id.next_list, "setBackgroundTintList", caption)
-        views.setColorStateList(R.id.next_empty, "setBackgroundTintList", caption)
         views.setColorStateList(R.id.next_empty, "setTextColor", onCaption)
         addButtons.forEach { button ->
             views.setColorStateList(button, "setBackgroundTintList", primary)
@@ -111,7 +107,10 @@ internal fun nextTaskViews(
     featured: Boolean,
 ): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.widget_next_featured)
-    val titleSize = if (featured) 18f else 15f
+    val titleSize = if (featured) 16f else 15f
+    val highlight = if (featured) View.VISIBLE else View.GONE
+    views.setViewVisibility(R.id.next_row_tint, highlight)
+    views.setViewVisibility(R.id.next_row_marker, highlight)
     views.setTextViewText(R.id.next_title, title)
     views.setTextViewText(R.id.next_due, subtitle)
     views.setViewVisibility(R.id.next_due, if (subtitle.isEmpty()) View.GONE else View.VISIBLE)
@@ -121,12 +120,16 @@ internal fun nextTaskViews(
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val dynamic = config.dynamicColors
         val card = if (dynamic) R.color.next_dynamic_card else 0
-        val primary = if (dynamic) R.color.next_dynamic_action else 0
-        val onPrimary = if (dynamic) R.color.next_dynamic_on_action else R.color.next_on_action
-        val onCard = if (dynamic) R.color.next_dynamic_on_card else R.color.next_on_card
-        views.setColorStateList(R.id.next_task, "setBackgroundTintList", card)
-        views.setColorStateList(R.id.next_complete, "setBackgroundTintList", primary)
-        views.setColorStateList(R.id.next_complete, "setTextColor", onPrimary)
+        val accent = if (dynamic) R.color.next_dynamic_action else R.color.next_action
+        val onCard =
+            when {
+                dynamic && featured -> R.color.next_dynamic_on_card
+                dynamic -> R.color.widget_dynamic_text
+                else -> R.color.next_on_card
+            }
+        views.setColorStateList(R.id.next_row_tint, "setImageTintList", card)
+        views.setColorStateList(R.id.next_row_marker, "setImageTintList", accent)
+        views.setColorStateList(R.id.next_complete, "setImageTintList", accent)
         views.setColorStateList(R.id.next_title, "setTextColor", onCard)
         views.setColorStateList(R.id.next_due, "setTextColor", onCard)
     }

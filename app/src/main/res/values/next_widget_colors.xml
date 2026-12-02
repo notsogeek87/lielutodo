@@ -1,7 +1,10 @@
 <resources>
-    <color name="next_background">#FFECDF</color>
-    <color name="next_card">#FFC6B1</color>
+    <color name="next_background">#F6E6D6</color>
+    <color name="next_card">#F8DCCD</color>
     <color name="next_on_card">#36140C</color>
-    <color name="next_action">#681E29</color>
+    <color name="next_action">#A43818</color>
     <color name="next_on_action">#FFF1E7</color>
+    <color name="next_glass_light">#FFF8EF</color>
+    <color name="next_glass_edge">#DCFFFFFF</color>
+    <color name="next_divider">#2836140C</color>
 </resources>

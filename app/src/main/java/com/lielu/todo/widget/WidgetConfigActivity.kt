@@ -148,13 +148,20 @@ private fun WidgetConfigScreen(
                 valueRange = 70f..160f,
             )
             Text(
-                "Opacité du fond : ${config.opacityPercent} %",
+                if (pinnableTasks == null) {
+                    "Opacité du fond : ${config.opacityPercent} %"
+                } else {
+                    "Transparence du verre : ${100 - config.opacityPercent} %"
+                },
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(top = 8.dp),
             )
             Slider(
-                value = config.opacityPercent.toFloat(),
-                onValueChange = { onChange(config.copy(opacityPercent = it.roundToInt())) },
+                value = if (pinnableTasks == null) config.opacityPercent.toFloat() else 100f - config.opacityPercent,
+                onValueChange = {
+                    val opacity = if (pinnableTasks == null) it.roundToInt() else 100 - it.roundToInt()
+                    onChange(config.copy(opacityPercent = opacity))
+                },
                 valueRange = 0f..100f,
             )
             Text(

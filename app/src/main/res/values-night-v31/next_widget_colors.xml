@@ -3,4 +3,6 @@
     <color name="next_dynamic_on_card">@android:color/system_accent1_50</color>
     <color name="next_dynamic_action">@android:color/system_accent1_200</color>
     <color name="next_dynamic_on_action">@android:color/system_accent1_900</color>
+    <color name="next_dynamic_glass_light">@android:color/system_neutral1_800</color>
+    <color name="next_dynamic_glass_base">@android:color/system_neutral1_900</color>
 </resources>

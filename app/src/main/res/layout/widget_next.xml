@@ -28,7 +28,6 @@
                 android:id="@+id/next_heading"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/next_widget_caption"
                 android:paddingHorizontal="8dp"
                 android:paddingVertical="4dp"
                 android:text="@string/widget_next_title"
@@ -88,15 +87,13 @@
                 android:id="@+id/next_list"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="@drawable/next_widget_caption"
-                android:divider="@android:color/transparent"
-                android:dividerHeight="4dp" />
+                android:divider="@color/next_divider"
+                android:dividerHeight="1dp" />
 
             <TextView
                 android:id="@+id/next_empty"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/next_widget_caption"
                 android:gravity="center"
                 android:padding="10dp"
                 android:text="@string/widget_next_empty"

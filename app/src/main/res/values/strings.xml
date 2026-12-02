@@ -1,6 +1,6 @@
 <resources>
     <!-- Surchargé par les product flavors (build.gradle.kts), à partir de `appName` de gradle.properties. -->
-    <string name="app_name" translatable="false">LieluTodo</string>
+    <string name="app_name" translatable="false">Lilu To-Do</string>
     <string name="widget_today_title">Aujourd\'hui</string>
     <string name="widget_today_empty">Aucune tâche à afficher.</string>
     <string name="widget_today_description">Liste de tâches configurable : période et projet au choix</string>

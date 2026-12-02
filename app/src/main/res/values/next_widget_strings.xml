@@ -2,6 +2,6 @@
     <string name="widget_next_title">Prochaine tâche</string>
     <string name="widget_next_description">La tâche à traiter en premier et la liste défilante des suivantes.</string>
     <string name="widget_next_empty">Aucune tâche à faire</string>
-    <string name="widget_next_complete">✓\nTerminer</string>
+    <string name="widget_next_complete">Terminer la tâche</string>
     <string name="widget_next_plus">+</string>
 </resources>
