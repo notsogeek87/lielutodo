@@ -297,6 +297,7 @@ select.field { appearance: auto; }
 .notes-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 14px; }
 .notes-chips .pill { text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
 .notes-chips .pill.sel { background: var(--active); color: var(--brand-ink); border-color: var(--brand); }
+#notes-categories:empty { display: none; }
 .note-card { display: block; text-decoration: none; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 8px; background: var(--surface); }
 .note-card:hover { border-color: var(--line-strong); background: var(--hover); }
 .note-title { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }

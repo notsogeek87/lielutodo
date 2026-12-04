@@ -4,6 +4,7 @@ import { icon } from '../icons.js';
 import { $, confirmDialog, esc, modal, promptDialog, toast } from '../ui.js';
 import { servers } from '../servers.js';
 import * as md from './markdown.js';
+import { noteCategories, noteCategoryKey } from './note-categories.js';
 
 const fmt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 const HISTORY_PAUSE_MS = 1000;
@@ -29,6 +30,9 @@ function setHtml(el, html) {
 
 export function createNotesView(store, go) {
   let query = '';
+  let showCategories = false;
+  let selectedCategory = null;
+  let categoryFolder = null;
   let editor = null; // { id, initial, history, redo, lastEditAt, timer, last, preview }
 
   // ---------- Connexion ----------
@@ -71,6 +75,10 @@ export function createNotesView(store, go) {
     // Carnet mémorisé mais supprimé : retour à « Toutes ».
     if (folderId && store.state.folders.length && !store.folder(folderId)) { go('#/notes'); return; }
     try { localStorage.setItem(FOLDER_KEY, folderId || ''); } catch { /* confort */ }
+    if (categoryFolder !== (folderId || '')) {
+      categoryFolder = folderId || '';
+      selectedCategory = null;
+    }
     const key = `notes:${folderId || ''}`;
     if (content.dataset.view !== key) {
       content.dataset.view = key;
@@ -87,7 +95,8 @@ export function createNotesView(store, go) {
         <div class="view-head"><h1 id="notes-title"></h1><span id="notes-actions" class="notes-actions"></span></div>
         <div id="notes-sync" class="notes-sync" aria-live="polite"></div>
         <div class="search-box notes-search">${icon('search', 16)}<input class="field" id="notes-search" type="search" placeholder="Rechercher dans les notes" value="${esc(query)}" autocomplete="off"></div>
-        <div class="notes-chips" id="notes-chips"></div>`;
+        <div class="notes-chips" id="notes-chips"></div>
+        <div class="notes-chips" id="notes-categories" role="group" aria-label="Catégories de notes"></div>`;
       $('#notes-search', head).addEventListener('input', (e) => { query = e.target.value; drawList(content, folderId); });
     }
     $('#notes-title', head).textContent = folder ? folder.title : 'Notes';
@@ -124,8 +133,20 @@ export function createNotesView(store, go) {
   function drawList(content, folderId) {
     const s = store.state;
     const q = query.trim().toLowerCase();
-    const notes = s.notes
-      .filter((n) => !n.deleted && (!folderId || n.parentId === folderId))
+    const scoped = s.notes.filter((n) => !n.deleted && (!folderId || n.parentId === folderId));
+    const categories = noteCategories(scoped.map((n) => n.title));
+    if (selectedCategory !== null && !categories.some(({ key }) => key === selectedCategory)) selectedCategory = null;
+    const category = showCategories ? selectedCategory : null;
+    const categoryButton = (key, label) => {
+      const active = category === key;
+      return `<button class="pill${active ? ' sel' : ''}" data-nact="${key === null ? 'category-all' : 'category'}" data-category="${esc(key ?? '')}" aria-pressed="${active}">${esc(label)}</button>`;
+    };
+    setHtml($('#notes-categories', content), categories.length ? `
+      <button class="pill${showCategories ? ' sel' : ''}" data-nact="categories" aria-pressed="${showCategories}">${icon('tag', 14)} Catégories</button>
+      ${showCategories ? categoryButton(null, 'Toutes les catégories') + categories.map(({ key, label }) => categoryButton(key, label)).join('') : ''}
+    ` : '');
+    const notes = scoped
+      .filter((n) => category === null || noteCategoryKey(n.title) === category)
       .filter((n) => !q || n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q))
       .sort((a, b) => b.userUpdatedTime - a.userUpdatedTime);
     const list = $('#notes-list', content);
@@ -165,6 +186,22 @@ export function createNotesView(store, go) {
       if (!content.dataset.view?.startsWith('notes:')) return;
       const folderId = content.dataset.view.split(':')[1] || '';
       switch (b.dataset.nact) {
+        case 'categories':
+        case 'category-all':
+        case 'category': {
+          const { nact, category } = b.dataset;
+          if (nact === 'categories') {
+            showCategories = !showCategories;
+            if (!showCategories) selectedCategory = null;
+          } else {
+            selectedCategory = nact === 'category-all' || selectedCategory === category ? null : category;
+          }
+          drawList(content, folderId);
+          // La rangée est rafraîchie avec les états aria-pressed : rendre le focus au même bouton.
+          const buttons = $('#notes-categories', content).querySelectorAll('button');
+          [...buttons].find((button) => button.dataset.nact === nact && button.dataset.category === category)?.focus();
+          break;
+        }
         case 'new-note': { const n = store.create(folderId); go(`#/note/${n.id}`); break; }
         case 'new-folder': {
           const r = await promptDialog({ title: 'Nouveau carnet', placeholder: 'Nom du carnet', confirm: 'Créer' });

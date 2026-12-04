@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PersonRemove
@@ -34,6 +35,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -52,6 +54,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -151,6 +154,17 @@ fun NotesListScreen(
     // Carnet mémorisé mais supprimé entre-temps : retour à « Tous ».
     val selectedFolder = savedFolder?.takeIf { id -> folders.isEmpty() || folders.any { it.id == id } }
     var searchQuery by remember { mutableStateOf("") }
+    var showCategories by rememberSaveable { mutableStateOf(false) }
+    var selectedCategory by rememberSaveable(selectedFolder) { mutableStateOf<String?>(null) }
+    val scopedNotes =
+        remember(notes, selectedFolder) {
+            notes.filter {
+                selectedFolder == null ||
+                    it.parentId == selectedFolder
+            }
+        }
+    val categories = remember(scopedNotes) { noteCategories(scopedNotes.map { it.title }) }
+    val category = selectedCategory?.takeIf { key -> showCategories && categories.any { it.key == key } }
     var showNewFolder by remember { mutableStateOf(false) }
     var folderToDelete by remember { mutableStateOf<Folder?>(null) }
     val showInvitations by viewModel.showInvitations.collectAsState()
@@ -175,6 +189,17 @@ fun NotesListScreen(
                     }
                 },
                 actions = {
+                    if (categories.isNotEmpty()) {
+                        IconToggleButton(
+                            checked = showCategories,
+                            onCheckedChange = {
+                                showCategories = it
+                                if (!it) selectedCategory = null
+                            },
+                        ) {
+                            Icon(Icons.Default.FilterList, contentDescription = "Catégories de notes")
+                        }
+                    }
                     // Toujours visible : on y retrouve les invitations même sans notification.
                     IconButton(onClick = viewModel::onOpenInvitations) {
                         BadgedBox(badge = { if (invitations.isNotEmpty()) Badge { Text("${invitations.size}") } }) {
@@ -240,6 +265,29 @@ fun NotesListScreen(
                         }
                     }
                 }
+                if (showCategories && categories.isNotEmpty()) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = category == null,
+                            onClick = { selectedCategory = null },
+                            label = { Text("Toutes les catégories") },
+                        )
+                        categories.forEach { option ->
+                            FilterChip(
+                                selected = category == option.key,
+                                onClick = { selectedCategory = if (category == option.key) null else option.key },
+                                label = { Text(option.label) },
+                            )
+                        }
+                    }
+                }
                 // Carnet choisi : son partage (un sous-carnet ne se partage pas, règle Joplin).
                 folders.firstOrNull { it.id == selectedFolder }?.let { folder ->
                     Row(
@@ -269,15 +317,15 @@ fun NotesListScreen(
                 }
                 val query = searchQuery.trim().lowercase()
                 val visible =
-                    notes
-                        .filter { selectedFolder == null || it.parentId == selectedFolder }
+                    scopedNotes
+                        .filter { category == null || noteCategoryKey(it.title) == category }
                         .filter { note ->
                             query.isEmpty() ||
                                 note.title.lowercase().contains(query) ||
                                 note.body.lowercase().contains(query)
                         }
                 val folderTitle = folders.firstOrNull { it.id == selectedFolder }?.title
-                if (notes.isEmpty()) {
+                if (scopedNotes.isEmpty()) {
                     Column(
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
                         verticalArrangement = Arrangement.Center,

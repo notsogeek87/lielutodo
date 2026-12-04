@@ -12,6 +12,12 @@ Les échéances sont triées de la plus ancienne à la plus récente pour les t�
 à la plus ancienne pour les terminées. À échéance identique, la date de création la plus récente passe en premier.
 Dans chaque groupe, les tâches sans échéance sont affichées à la fin, par date de création décroissante.
 
+## Filtrer les notes par catégorie
+
+Dans l’onglet Notes, le bouton **Catégories** (icône de filtre sur Android) affiche les préfixes des titres
+au format `Catégorie · Titre`, par exemple `Contact · Anne`. Le filtre est fermé par défaut, ne modifie
+aucune note et se combine avec le carnet et la recherche en cours. **Sans préfixe** regroupe les autres notes.
+
 ## Ouvrir un lien
 
 Sur Android et sur le web, les adresses web du titre et de la description d’une tâche apparaissent sous la
