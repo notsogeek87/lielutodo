@@ -19,3 +19,11 @@ export function noteCategories(titles) {
   if (categories.length && unclassified) categories.push({ key: '', label: 'Sans préfixe' });
   return categories;
 }
+
+/** Apply the optional category and ordinary full-text search together. Input is already scoped to a notebook. */
+export function filterNotesByCategory(notes, category, query) {
+  const q = query.trim().toLowerCase();
+  return notes.filter(({ title, body }) =>
+    (category === null || noteCategoryKey(title) === category) &&
+    (!q || title.toLowerCase().includes(q) || body.toLowerCase().includes(q)));
+}

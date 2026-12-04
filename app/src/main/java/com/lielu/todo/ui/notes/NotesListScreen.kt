@@ -165,6 +165,9 @@ fun NotesListScreen(
         }
     val categories = remember(scopedNotes) { noteCategories(scopedNotes.map { it.title }) }
     val category = selectedCategory?.takeIf { key -> showCategories && categories.any { it.key == key } }
+    LaunchedEffect(selectedCategory, categories) {
+        if (selectedCategory != null && categories.none { it.key == selectedCategory }) selectedCategory = null
+    }
     var showNewFolder by remember { mutableStateOf(false) }
     var folderToDelete by remember { mutableStateOf<Folder?>(null) }
     val showInvitations by viewModel.showInvitations.collectAsState()

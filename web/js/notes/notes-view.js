@@ -4,7 +4,7 @@ import { icon } from '../icons.js';
 import { $, confirmDialog, esc, modal, promptDialog, toast } from '../ui.js';
 import { servers } from '../servers.js';
 import * as md from './markdown.js';
-import { noteCategories, noteCategoryKey } from './note-categories.js';
+import { filterNotesByCategory, noteCategories } from './note-categories.js';
 
 const fmt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 const HISTORY_PAUSE_MS = 1000;
@@ -145,9 +145,7 @@ export function createNotesView(store, go) {
       <button class="pill${showCategories ? ' sel' : ''}" data-nact="categories" aria-pressed="${showCategories}">${icon('tag', 14)} Catégories</button>
       ${showCategories ? categoryButton(null, 'Toutes les catégories') + categories.map(({ key, label }) => categoryButton(key, label)).join('') : ''}
     ` : '');
-    const notes = scoped
-      .filter((n) => category === null || noteCategoryKey(n.title) === category)
-      .filter((n) => !q || n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q))
+    const notes = filterNotesByCategory(scoped, category, query)
       .sort((a, b) => b.userUpdatedTime - a.userUpdatedTime);
     const list = $('#notes-list', content);
     let banner = '';
