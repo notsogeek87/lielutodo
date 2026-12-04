@@ -1,3 +1,4 @@
+import { mountKanban } from './kanban.js';
 import { ApiError, createApi, login, preferDirect, session } from './api.js';
 import { CONFIG_HASH, saveServers, servers } from './servers.js';
 import { createStore, describeWrite } from './store.js';
@@ -45,14 +46,16 @@ let route = { name: 'inbox' };
 let detail = null;
 let notes = null;
 let notesView = null;
+let kanban = null;
 
 // ---------- Routage (hash) ----------
 function parseRoute() {
-  const [, name = 'inbox', arg] = location.hash.split('/');
+  const [, name = 'inbox', arg, board] = location.hash.split('/');
   if (name === 'notes') return { name, id: arg && /^[0-9a-f]{32}$/i.test(arg) ? arg : null };
   if (name === 'note' && /^[0-9a-f]{32}$/i.test(arg || '')) return { name, id: arg };
   const id = Number(arg);
   if (['inbox', 'completed', 'filters'].includes(name)) return { name };
+  if (name === 'kanban' && id > 0) return { name, id, board: Number(board) || null };
   if (['project', 'label', 'filter'].includes(name) && Number.isFinite(id)) return { name, id };
   return { name: 'inbox' };
 }
@@ -85,7 +88,7 @@ function boot() {
     defaultProjectId: () => inboxProject(store.state)?.id || 0,
     completeTask,
     openQuickAdd,
-    onDetailClosed: () => { detail = null; },
+    onDetailClosed: () => { detail = null; if (kanban) store.syncPending().then(() => kanban?.refresh()); },
   };
   // Notes Joplin : même logique « local d'abord », serveur à part (voir js/notes/).
   notes = createNotesStore();
@@ -94,7 +97,7 @@ function boot() {
   renderShell();
   store.subscribe(scheduleRender);
   notes.subscribe(scheduleRender);
-  const refreshAll = () => { store.refresh(); notes.sync(); };
+  const refreshAll = () => { store.refresh(); notes.sync(); kanban?.refresh(); };
   window.addEventListener('hashchange', () => {
     if (route.name === 'note') notesView.leave();
     route = parseRoute(); ui.sidebarOpen = false; ui.upcomingStart = null; render(); closeAllOverlays();
@@ -310,7 +313,7 @@ function renderSidebar() {
   const projectRow = (p, depth) => {
     const kids = s.projects.filter((c) => c.parentId === p.id).sort((a, b) => a.position - b.position);
     const folded = ui.collapsedProjects.has(p.id);
-    const active = route.name === 'project' && route.id === p.id;
+    const active = ['project', 'kanban'].includes(route.name) && route.id === p.id;
     return `<div class="nav-item${active ? ' active' : ''}" style="padding-left:${8 + depth * 18}px" data-nav="#/project/${p.id}" data-pid="${p.id}">
       ${kids.length ? `<button class="tree-toggle" data-act="fold-project" data-id="${p.id}" aria-label="Replier">${icon(folded ? 'chevronRight' : 'chevronDown', 12)}</button>` : ''}
       <i class="dot" style="background:${colorOf(p.hex)}"></i><span class="label">${esc(p.title)}</span>
@@ -383,6 +386,33 @@ function renderBadge() {
 // ---------- Contenu ----------
 function renderContent() {
   const content = $('#content');
+  content.classList.toggle('content-kanban', route.name === 'kanban');
+  if (route.name === 'kanban') {
+    $('.fab')?.setAttribute('hidden', '');
+    currentView = { projectId: route.id, project: store.state.projects.find((p) => p.id === route.id) };
+    const key = `${viewKey()}:${route.board ?? ''}:${currentView.project?.title ?? ''}`;
+    if (content.dataset.view === key) return;
+    content.dataset.view = key;
+    const project = currentView.project ?? { id: route.id, title: 'Projet' };
+    const root = document.createElement('div');
+    content.replaceChildren(root);
+    $('#scroller').scrollTop = 0;
+    document.title = `${project.title} – Kanban – LieluTodo`;
+    const projectId = route.id;
+    kanban = mountKanban(root, {
+      api: vkApi,
+      project,
+      viewId: route.board,
+      navigate: (id) => go(`#/kanban/${projectId}/${id}`),
+      openTask: (task) => {
+        store.rememberTask(task);
+        openTaskDetail(task.id);
+      },
+      refreshTasks: () => store.refresh(),
+    });
+    return;
+  }
+  kanban = null;
   // Le bouton + du bas ajoute une tâche ; il n'a pas de sens dans les notes (elles ont leur bouton).
   $('.fab')?.toggleAttribute('hidden', route.name === 'notes' || route.name === 'note');
   if (route.name === 'notes') return notesView.renderList(content, route.id);
@@ -396,6 +426,7 @@ function renderContent() {
 
   const head = `<div class="view-head" ${view.color ? '' : ''}>
       <h1>${esc(view.title)}</h1>
+      ${view.project?.id > 0 ? `<a class="btn" href="#/kanban/${view.project.id}">Kanban</a>` : ''}
       ${view.project ? `<button class="icon-btn" data-act="view-menu" aria-label="Options de la vue">${icon('more', 20)}</button>` : ''}
     </div>${view.subtitle ? `<div class="view-sub">${esc(view.subtitle)}</div>` : ''}`;
 

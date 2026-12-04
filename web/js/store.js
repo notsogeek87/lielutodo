@@ -763,6 +763,9 @@ export function createStore(api) {
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     ...actions,
     task: taskById,
+    rememberTask(raw) {
+      if (!taskById(raw.id)) set({ tasks: [...state.tasks, taskFromJson(raw)] });
+    },
     labelToJson,
   };
 }
