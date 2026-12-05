@@ -28,9 +28,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lielu.todo.LieluApplication
+import com.lielu.todo.R
 import com.lielu.todo.data.model.Project
 import com.lielu.todo.data.model.Task
 import com.lielu.todo.ui.theme.ThemedContent
@@ -112,7 +114,7 @@ private fun WidgetConfigScreen(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                if (pinnableTasks == null) "Configurer le widget" else "Prochaine tâche",
+                if (pinnableTasks == null) "Configurer le widget" else stringResource(R.string.widget_next_title),
                 style = MaterialTheme.typography.headlineSmall,
             )
             Text(
