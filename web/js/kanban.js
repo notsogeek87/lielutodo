@@ -23,7 +23,7 @@ export async function loadBuckets(api, path) {
   }));
 }
 
-export function mountKanban(root, { api, project, viewId, navigate, openTask, refreshTasks }) {
+export function mountKanban(root, { api, project, viewId, listHref, navigate, openTask, refreshTasks }) {
   const viewsPath = `/projects/${project.id}/views`;
   let views = [];
   let view;
@@ -41,7 +41,7 @@ export function mountKanban(root, { api, project, viewId, navigate, openTask, re
     const scroll = viewport?.scrollLeft ?? 0;
     const vertical = new Map([...root.querySelectorAll('.kanban-cards')].map((el) => [el.parentElement.dataset.bucket, el.scrollTop]));
     root.innerHTML = `
-      <div class="view-head"><h1>${esc(project.title)}</h1><a class="btn" href="#/project/${project.id}">Liste</a></div>
+      <div class="view-head"><h1>${esc(project.title)}</h1><a class="btn" href="${esc(listHref)}">Liste</a></div>
       <div class="kanban-toolbar">
         ${views.length ? `<select class="field" aria-label="Tableau Kanban" data-board>${views.map((v) =>
           `<option value="${v.id}" ${v.id === view?.id ? 'selected' : ''}>${esc(v.title)}</option>`).join('')}</select>` : ''}

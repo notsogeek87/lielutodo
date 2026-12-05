@@ -50,15 +50,19 @@ let kanban = null;
 
 // ---------- Routage (hash) ----------
 function parseRoute() {
-  const [, name = 'inbox', arg, board] = location.hash.split('/');
+  const [, name = 'inbox', arg, board, inboxBoard] = location.hash.split('/');
   if (name === 'notes') return { name, id: arg && /^[0-9a-f]{32}$/i.test(arg) ? arg : null };
   if (name === 'note' && /^[0-9a-f]{32}$/i.test(arg || '')) return { name, id: arg };
   const id = Number(arg);
   if (['inbox', 'completed', 'filters'].includes(name)) return { name };
-  if (name === 'kanban' && id > 0) return { name, id, board: Number(board) || null };
+  if (name === 'kanban' && id > 0) {
+    const fromInbox = board === 'inbox';
+    return { name, id, fromInbox, board: Number(fromInbox ? inboxBoard : board) || null };
+  }
   if (['project', 'label', 'filter'].includes(name) && Number.isFinite(id)) return { name, id };
   return { name: 'inbox' };
 }
+const kanbanHash = (projectId, fromInbox) => `#/kanban/${projectId}${fromInbox ? '/inbox' : ''}`;
 export const go = (hash) => { if (location.hash === hash) { route = parseRoute(); render(); } else location.hash = hash; };
 
 // ---------- Démarrage ----------
@@ -308,12 +312,12 @@ function renderSidebar() {
   const counts = new Map();
   open.forEach((t) => counts.set(t.projectId, (counts.get(t.projectId) || 0) + 1));
   const isRoute = (name, id) => route.name === name && (id == null || route.id === id);
-  const inboxActive = route.name === 'inbox';
+  const inboxActive = route.name === 'inbox' || (route.name === 'kanban' && route.fromInbox);
 
   const projectRow = (p, depth) => {
     const kids = s.projects.filter((c) => c.parentId === p.id).sort((a, b) => a.position - b.position);
     const folded = ui.collapsedProjects.has(p.id);
-    const active = ['project', 'kanban'].includes(route.name) && route.id === p.id;
+    const active = ['project', 'kanban'].includes(route.name) && route.id === p.id && !route.fromInbox;
     return `<div class="nav-item${active ? ' active' : ''}" style="padding-left:${8 + depth * 18}px" data-nav="#/project/${p.id}" data-pid="${p.id}">
       ${kids.length ? `<button class="tree-toggle" data-act="fold-project" data-id="${p.id}" aria-label="Replier">${icon(folded ? 'chevronRight' : 'chevronDown', 12)}</button>` : ''}
       <i class="dot" style="background:${colorOf(p.hex)}"></i><span class="label">${esc(p.title)}</span>
@@ -390,7 +394,8 @@ function renderContent() {
   if (route.name === 'kanban') {
     $('.fab')?.setAttribute('hidden', '');
     currentView = { projectId: route.id, project: store.state.projects.find((p) => p.id === route.id) };
-    const key = `${viewKey()}:${route.board ?? ''}:${currentView.project?.title ?? ''}`;
+    const boardHash = kanbanHash(route.id, route.fromInbox);
+    const key = `${boardHash}:${route.board ?? ''}:${currentView.project?.title ?? ''}`;
     if (content.dataset.view === key) return;
     content.dataset.view = key;
     const project = currentView.project ?? { id: route.id, title: 'Projet' };
@@ -398,12 +403,12 @@ function renderContent() {
     content.replaceChildren(root);
     $('#scroller').scrollTop = 0;
     document.title = `${project.title} – Kanban – LieluTodo`;
-    const projectId = route.id;
     kanban = mountKanban(root, {
       api: vkApi,
       project,
       viewId: route.board,
-      navigate: (id) => go(`#/kanban/${projectId}/${id}`),
+      listHref: route.fromInbox ? '#/inbox' : `#/project/${project.id}`,
+      navigate: (id) => go(`${boardHash}/${id}`),
       openTask: (task) => {
         store.rememberTask(task);
         openTaskDetail(task.id);
@@ -426,7 +431,7 @@ function renderContent() {
 
   const head = `<div class="view-head" ${view.color ? '' : ''}>
       <h1>${esc(view.title)}</h1>
-      ${view.project?.id > 0 ? `<a class="btn" href="#/kanban/${view.project.id}">Kanban</a>` : ''}
+      ${view.project?.id > 0 ? `<a class="btn" href="${kanbanHash(view.project.id, route.name === 'inbox')}">Kanban</a>` : ''}
       ${view.project ? `<button class="icon-btn" data-act="view-menu" aria-label="Options de la vue">${icon('more', 20)}</button>` : ''}
     </div>${view.subtitle ? `<div class="view-sub">${esc(view.subtitle)}</div>` : ''}`;
 
