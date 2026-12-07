@@ -7,8 +7,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Shader
 import android.net.Uri
 import android.os.Bundle
@@ -76,7 +78,14 @@ internal fun readWidgetGlass(
     val width = (widthDp * scale).roundToInt().coerceAtLeast(1)
     val height = (heightDp * scale).roundToInt().coerceAtLeast(1)
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val shader = BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    // Flatten transparency before rounding the corners so the sharp wallpaper cannot show through.
+    val backdrop = Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888)
+    Canvas(backdrop).apply {
+        drawColor(Color.BLACK)
+        drawBitmap(image, null, Rect(0, 0, image.width, image.height), null)
+        drawColor(Color.argb(133, 0, 0, 0))
+    }
+    val shader = BitmapShader(backdrop, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     shader.setLocalMatrix(Matrix().apply { setScale(width.toFloat() / image.width, height.toFloat() / image.height) })
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader }
     val radius = 24 * scale

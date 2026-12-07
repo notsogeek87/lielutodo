@@ -7,4 +7,6 @@
     <color name="next_glass_light">#FFF8EF</color>
     <color name="next_glass_edge">#DCFFFFFF</color>
     <color name="next_divider">#2836140C</color>
+    <color name="next_frosted_card">#463660</color>
+    <color name="next_frosted_marker">#F0CCFA</color>
 </resources>

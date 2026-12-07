@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -91,30 +92,43 @@ internal fun updateNextTaskWidget(
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val dynamic = config.dynamicColors
-        val background = if (dynamic) R.drawable.next_widget_glass_dynamic else R.drawable.next_widget_background
-        views.setImageViewResource(R.id.next_bg, background)
         val primary = if (dynamic) R.color.next_dynamic_action else 0
         val onPrimary = if (dynamic) R.color.next_dynamic_on_action else R.color.next_on_action
-        val onCaption = if (dynamic) R.color.widget_dynamic_text else R.color.next_on_card
+        val onCaption =
+            when {
+                config.frostedGlass -> android.R.color.white
+                dynamic -> R.color.widget_dynamic_text
+                else -> R.color.next_on_card
+            }
         views.setColorStateList(R.id.next_heading, "setTextColor", onCaption)
         views.setColorStateList(R.id.next_empty, "setTextColor", onCaption)
         addButtons.forEach { button ->
             views.setColorStateList(button, "setBackgroundTintList", primary)
             views.setColorStateList(button, "setTextColor", onPrimary)
         }
+    } else {
+        val captionColor = if (config.frostedGlass) Color.WHITE else context.getColor(R.color.next_on_card)
+        views.setTextColor(R.id.next_heading, captionColor)
+        views.setTextColor(R.id.next_empty, captionColor)
     }
-    val opacity = config.opacityPercent * 255 / 100
-    val glass =
-        if (config.frostedGlass &&
-            opacity > 0
-        ) {
-            readWidgetGlass(context, id, manager.getAppWidgetOptions(id))
-        } else {
-            null
-        }
+    val glass = if (config.frostedGlass) readWidgetGlass(context, id, manager.getAppWidgetOptions(id)) else null
     views.setImageViewBitmap(R.id.next_glass, glass)
-    views.setInt(R.id.next_glass, "setImageAlpha", opacity)
-    views.setInt(R.id.next_bg, "setImageAlpha", if (glass == null) opacity else opacity / 2)
+    if (config.frostedGlass) {
+        views.setImageViewResource(
+            R.id.next_bg,
+            if (glass == null) R.drawable.next_widget_frosted_fallback else R.drawable.next_widget_frosted_border,
+        )
+        views.setInt(R.id.next_bg, "setImageAlpha", 255)
+    } else {
+        val background =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && config.dynamicColors) {
+                R.drawable.next_widget_glass_dynamic
+            } else {
+                R.drawable.next_widget_background
+            }
+        views.setImageViewResource(R.id.next_bg, background)
+        views.setInt(R.id.next_bg, "setImageAlpha", config.opacityPercent * 255 / 100)
+    }
     manager.updateAppWidget(id, views)
     manager.notifyAppWidgetViewDataChanged(id, R.id.next_list)
 }
@@ -138,21 +152,43 @@ internal fun nextTaskViews(
     views.setTextViewTextSize(R.id.next_title, TypedValue.COMPLEX_UNIT_SP, titleSize * config.fontPercent / 100)
     views.setOnClickFillInIntent(R.id.next_task, widgetTaskIntent(taskId, complete = false))
     views.setOnClickFillInIntent(R.id.next_complete, widgetTaskIntent(taskId, complete = true))
+    val frosted = config.frostedGlass
+    views.setInt(R.id.next_row_tint, "setImageAlpha", if (frosted) 160 else 255)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val dynamic = config.dynamicColors
-        val card = if (dynamic) R.color.next_dynamic_card else 0
+        val card =
+            when {
+                frosted -> R.color.next_frosted_card
+                dynamic -> R.color.next_dynamic_card
+                else -> 0
+            }
         val accent = if (dynamic) R.color.next_dynamic_action else R.color.next_action
         val onCard =
             when {
+                frosted -> android.R.color.white
                 dynamic && featured -> R.color.next_dynamic_on_card
                 dynamic -> R.color.widget_dynamic_text
                 else -> R.color.next_on_card
             }
         views.setColorStateList(R.id.next_row_tint, "setImageTintList", card)
-        views.setColorStateList(R.id.next_row_marker, "setImageTintList", accent)
-        views.setColorStateList(R.id.next_complete, "setImageTintList", accent)
+        views.setColorStateList(
+            R.id.next_row_marker,
+            "setImageTintList",
+            if (frosted) R.color.next_frosted_marker else accent,
+        )
+        views.setColorStateList(R.id.next_complete, "setImageTintList", if (frosted) android.R.color.white else accent)
         views.setColorStateList(R.id.next_title, "setTextColor", onCard)
         views.setColorStateList(R.id.next_due, "setTextColor", onCard)
+    } else {
+        val onCard = if (frosted) Color.WHITE else context.getColor(R.color.next_on_card)
+        val accent = context.getColor(R.color.next_action)
+        val card = context.getColor(if (frosted) R.color.next_frosted_card else R.color.next_card)
+        val marker = if (frosted) context.getColor(R.color.next_frosted_marker) else accent
+        views.setTextColor(R.id.next_title, onCard)
+        views.setTextColor(R.id.next_due, onCard)
+        views.setInt(R.id.next_complete, "setColorFilter", if (frosted) Color.WHITE else accent)
+        views.setInt(R.id.next_row_marker, "setColorFilter", marker)
+        views.setInt(R.id.next_row_tint, "setColorFilter", card)
     }
     return views
 }

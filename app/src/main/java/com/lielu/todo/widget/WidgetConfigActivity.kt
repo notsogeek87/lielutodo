@@ -159,28 +159,30 @@ private fun WidgetConfigScreen(
                     .padding(horizontal = 20.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                if (pinnableTasks == null) "Configurer le widget" else stringResource(R.string.widget_next_title),
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            Text(
-                "Tâches affichées",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 16.dp),
-            )
-            WidgetPeriod.entries.forEach { period ->
-                ChoiceRow(period.label, config.period == period) { onChange(config.copy(period = period)) }
-            }
-            Text("Projet", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
-            ChoiceRow("Tâches personnelles", config.projectId == PERSONAL_PROJECT) {
-                onChange(config.copy(projectId = PERSONAL_PROJECT))
-            }
-            ChoiceRow("Tous les projets", config.projectId == 0L) { onChange(config.copy(projectId = 0)) }
-            projects.filter { it.id != inboxId }.forEach { project ->
-                ChoiceRow(
-                    project.title,
-                    config.projectId == project.id,
-                ) { onChange(config.copy(projectId = project.id)) }
+            if (!config.frostedGlass) {
+                Text(
+                    if (pinnableTasks == null) "Configurer le widget" else stringResource(R.string.widget_next_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                Text(
+                    "Tâches affichées",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+                WidgetPeriod.entries.forEach { period ->
+                    ChoiceRow(period.label, config.period == period) { onChange(config.copy(period = period)) }
+                }
+                Text("Projet", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
+                ChoiceRow("Tâches personnelles", config.projectId == PERSONAL_PROJECT) {
+                    onChange(config.copy(projectId = PERSONAL_PROJECT))
+                }
+                ChoiceRow("Tous les projets", config.projectId == 0L) { onChange(config.copy(projectId = 0)) }
+                projects.filter { it.id != inboxId }.forEach { project ->
+                    ChoiceRow(
+                        project.title,
+                        config.projectId == project.id,
+                    ) { onChange(config.copy(projectId = project.id)) }
+                }
             }
             if (pinnableTasks != null) {
                 PinnedTaskPicker(pinnableTasks, config.pinnedTaskId) { onChange(config.copy(pinnedTaskId = it)) }
