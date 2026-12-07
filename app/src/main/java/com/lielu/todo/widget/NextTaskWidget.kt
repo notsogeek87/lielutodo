@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -24,6 +25,15 @@ class NextTaskWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         appWidgetIds.forEach { updateNextTaskWidget(context, manager, it) }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        manager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        updateNextTaskWidget(context, manager, appWidgetId)
     }
 
     override fun onDeleted(
@@ -93,7 +103,18 @@ internal fun updateNextTaskWidget(
             views.setColorStateList(button, "setTextColor", onPrimary)
         }
     }
-    views.setInt(R.id.next_bg, "setImageAlpha", config.opacityPercent * 255 / 100)
+    val opacity = config.opacityPercent * 255 / 100
+    val glass =
+        if (config.frostedGlass &&
+            opacity > 0
+        ) {
+            readWidgetGlass(context, id, manager.getAppWidgetOptions(id))
+        } else {
+            null
+        }
+    views.setImageViewBitmap(R.id.next_glass, glass)
+    views.setInt(R.id.next_glass, "setImageAlpha", opacity)
+    views.setInt(R.id.next_bg, "setImageAlpha", if (glass == null) opacity else opacity / 2)
     manager.updateAppWidget(id, views)
     manager.notifyAppWidgetViewDataChanged(id, R.id.next_list)
 }

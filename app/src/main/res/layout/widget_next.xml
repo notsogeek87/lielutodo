@@ -4,6 +4,13 @@
     android:layout_height="match_parent">
 
     <ImageView
+        android:id="@+id/next_glass"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
+
+    <ImageView
         android:id="@+id/next_bg"
         android:layout_width="match_parent"
         android:layout_height="match_parent"

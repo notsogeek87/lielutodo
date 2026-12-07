@@ -37,6 +37,7 @@ data class WidgetConfig(
     val addSize: WidgetAddSize = WidgetAddSize.LARGE,
     val dynamicColors: Boolean = false,
     val pinnedTaskId: Long = 0,
+    val frostedGlass: Boolean = false,
 )
 
 /** Valeur de [WidgetConfig.projectId] : boîte de réception + tâches affectées à l'utilisateur dans les autres projets. */

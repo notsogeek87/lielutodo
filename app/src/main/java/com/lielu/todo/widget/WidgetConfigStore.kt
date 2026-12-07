@@ -4,7 +4,7 @@ import android.content.Context
 
 /** Configuration de chaque widget liste (par id de widget), propre à l'appareil donc hors sauvegarde. */
 class WidgetConfigStore(
-    context: Context,
+    private val context: Context,
 ) {
     private val prefs = context.applicationContext.getSharedPreferences("widget_config", Context.MODE_PRIVATE)
 
@@ -30,6 +30,7 @@ class WidgetConfigStore(
                     ?: defaults.addSize,
             dynamicColors = prefs.getBoolean("dynamic_colors_$widgetId", defaults.dynamicColors),
             pinnedTaskId = prefs.getLong("pinned_task_$widgetId", 0),
+            frostedGlass = prefs.getBoolean("frosted_glass_$widgetId", false),
         )
 
     fun set(
@@ -46,6 +47,7 @@ class WidgetConfigStore(
             .putString("add_size_$widgetId", config.addSize.name)
             .putBoolean("dynamic_colors_$widgetId", config.dynamicColors)
             .putLong("pinned_task_$widgetId", config.pinnedTaskId)
+            .putBoolean("frosted_glass_$widgetId", config.frostedGlass)
             .apply()
     }
 
@@ -61,6 +63,8 @@ class WidgetConfigStore(
                 .remove("add_size_$it")
                 .remove("dynamic_colors_$it")
                 .remove("pinned_task_$it")
+                .remove("frosted_glass_$it")
+            widgetGlassFile(context, it).delete()
         }
         editor.apply()
     }

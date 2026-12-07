@@ -2,10 +2,13 @@ package com.lielu.todo.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,17 +28,23 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.lielu.todo.LieluApplication
 import com.lielu.todo.R
 import com.lielu.todo.data.model.Project
 import com.lielu.todo.data.model.Task
 import com.lielu.todo.ui.theme.ThemedContent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -63,6 +72,17 @@ open class WidgetConfigActivity : ComponentActivity() {
                 val state by container.todoRepository.state.collectAsStateWithLifecycle()
                 val defaults = if (nextTask) nextTaskWidgetDefaults else WidgetConfig()
                 var config by remember { mutableStateOf(store.get(widgetId, defaults)) }
+                var glassImage by rememberSaveable { mutableStateOf<Uri?>(null) }
+                var imageError by rememberSaveable { mutableStateOf(false) }
+                var saving by remember { mutableStateOf(false) }
+                val chooseImage =
+                    rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+                        if (uri != null) {
+                            glassImage = uri
+                            imageError = false
+                        }
+                    }
+                val hasSavedImage = remember { widgetGlassFile(this, widgetId).baseFile.isFile }
                 val pinnableTasks =
                     if (nextTask) {
                         widgetTasks(state.tasks, LocalDate.now(), config, state.projects, state.inboxId, state.userId)
@@ -75,16 +95,38 @@ open class WidgetConfigActivity : ComponentActivity() {
                     inboxId = state.inboxId,
                     pinnableTasks = pinnableTasks.takeIf { nextTask },
                     onChange = { config = it },
+                    onChooseImage = { chooseImage.launch("image/*") },
+                    imageSelected = glassImage != null || hasSavedImage,
+                    imageError = imageError,
+                    saving = saving,
                     onSave = {
-                        store.set(widgetId, config)
-                        val manager = AppWidgetManager.getInstance(this)
-                        if (nextTask) {
-                            updateNextTaskWidget(this, manager, widgetId)
-                        } else {
-                            updateTodayWidget(this, manager, widgetId)
+                        val selectedConfig = config
+                        val selectedImage = glassImage
+                        saving = true
+                        lifecycleScope.launch {
+                            try {
+                                if (selectedConfig.frostedGlass && selectedImage != null) {
+                                    withContext(Dispatchers.IO) {
+                                        saveWidgetGlass(this@WidgetConfigActivity, widgetId, selectedImage)
+                                    }
+                                }
+                                store.set(widgetId, selectedConfig)
+                                val manager = AppWidgetManager.getInstance(this@WidgetConfigActivity)
+                                if (nextTask) {
+                                    updateNextTaskWidget(this@WidgetConfigActivity, manager, widgetId)
+                                } else {
+                                    updateTodayWidget(this@WidgetConfigActivity, manager, widgetId)
+                                }
+                                setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
+                                finish()
+                            } catch (_: IOException) {
+                                imageError = true
+                            } catch (_: SecurityException) {
+                                imageError = true
+                            } finally {
+                                saving = false
+                            }
                         }
-                        setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
-                        finish()
                     },
                 )
             }
@@ -103,6 +145,10 @@ private fun WidgetConfigScreen(
     inboxId: Long,
     pinnableTasks: List<Task>?,
     onChange: (WidgetConfig) -> Unit,
+    onChooseImage: () -> Unit,
+    imageSelected: Boolean,
+    imageError: Boolean,
+    saving: Boolean,
     onSave: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -166,6 +212,34 @@ private fun WidgetConfigScreen(
                 },
                 valueRange = 0f..100f,
             )
+            if (pinnableTasks != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Verre dépoli", modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = config.frostedGlass,
+                        onCheckedChange = { onChange(config.copy(frostedGlass = it)) },
+                        enabled = !saving,
+                    )
+                }
+                if (config.frostedGlass) {
+                    Text(
+                        "Choisis une image recadrée sur la partie du fond d’écran derrière le widget.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Button(onClick = onChooseImage, enabled = !saving) {
+                        Text(if (imageSelected) "Changer l’image" else "Choisir une image")
+                    }
+                    if (imageError) {
+                        Text(
+                            "Impossible de lire l’image. Choisis-la à nouveau.",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
             Text(
                 "Taille du bouton +",
                 style = MaterialTheme.typography.titleMedium,
@@ -201,7 +275,11 @@ private fun WidgetConfigScreen(
                     )
                 }
             }
-            Button(onClick = onSave, modifier = Modifier.fillMaxWidth().padding(top = 24.dp)) { Text("Valider") }
+            Button(
+                onClick = onSave,
+                enabled = !saving && (!config.frostedGlass || imageSelected),
+                modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+            ) { Text("Valider") }
         }
     }
 }
