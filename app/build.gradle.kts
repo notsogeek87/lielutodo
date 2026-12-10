@@ -20,8 +20,7 @@ val githubRepository =
     (System.getenv("GITHUB_REPOSITORY") ?: providers.gradleProperty("appGithubRepository").get())
         .also { require(it.matches(Regex("[^/\\s]+/[^/\\s]+"))) { "appGithubRepository doit valoir owner/repo : $it" } }
 
-// Signature release : keystore fourni par l'environnement (secrets CI ou keystore.properties local) s'il existe,
-// sinon le keystore versionné (voir plus bas). Rien de secret n'est requis pour produire un APK installable.
+// La clé privée vient des secrets CI ou de keystore.properties en local.
 val releaseKeystoreProps =
     Properties().apply {
         val file = rootProject.file("keystore.properties")
@@ -32,6 +31,8 @@ fun signingValue(
     env: String,
     prop: String,
 ): String? = System.getenv(env)?.takeIf { it.isNotBlank() } ?: releaseKeystoreProps.getProperty(prop)
+
+val releaseStore = signingValue("KEYSTORE_FILE", "storeFile")
 
 android {
     // Mis à jour par scripts/new-app.sh (avec le dossier de sources et applicationId).
@@ -48,12 +49,7 @@ android {
         buildConfigField("String", "GITHUB_REPOSITORY", "\"$githubRepository\"")
     }
 
-    // Le keystore versionné (`app/debug.keystore`, mots de passe standard `android`) signe les builds debug ET,
-    // par défaut, les builds release : un APK ne s'installe par-dessus un autre que s'ils ont la même signature,
-    // et un runner CI neuf n'a pas de keystore (AGP en générerait un aléatoire à chaque build, cassant la mise à
-    // jour intégrée). Ce n'est pas un secret. Pour une vraie clé de publication, définir KEYSTORE_FILE,
-    // KEYSTORE_PASSWORD, KEY_ALIAS et KEY_PASSWORD (secrets CI) ou keystore.properties — attention : changer de
-    // clé impose de désinstaller l'app une fois.
+    // Le keystore public est réservé au développement et au staging sans clé privée.
     signingConfigs {
         getByName("debug") {
             storeFile = file("debug.keystore")
@@ -61,18 +57,15 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
-        create("release") {
-            val customStore = signingValue("KEYSTORE_FILE", "storeFile")
-            if (customStore != null) {
-                storeFile = rootProject.file(customStore)
-                storePassword = signingValue("KEYSTORE_PASSWORD", "storePassword")
-                keyAlias = signingValue("KEY_ALIAS", "keyAlias")
-                keyPassword = signingValue("KEY_PASSWORD", "keyPassword")
-            } else {
-                storeFile = file("debug.keystore")
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
+        if (releaseStore != null) {
+            create("release") {
+                storeFile = rootProject.file(releaseStore)
+                storePassword = requireNotNull(signingValue("KEYSTORE_PASSWORD", "storePassword"))
+                keyAlias = requireNotNull(signingValue("KEY_ALIAS", "keyAlias"))
+                keyPassword = requireNotNull(signingValue("KEY_PASSWORD", "keyPassword"))
+                require(storeFile?.canonicalFile != file("debug.keystore").canonicalFile) {
+                    "Le keystore de développement ne peut pas servir de clé de publication."
+                }
             }
         }
     }
@@ -86,7 +79,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
         }
         debug {
             isDebuggable = true
@@ -102,6 +95,7 @@ android {
         create("staging") {
             dimension = "env"
             applicationIdSuffix = ".staging"
+            if (releaseStore == null) signingConfig = signingConfigs.getByName("debug")
             resValue("string", "app_name", "$appName Staging")
         }
         create("production") {

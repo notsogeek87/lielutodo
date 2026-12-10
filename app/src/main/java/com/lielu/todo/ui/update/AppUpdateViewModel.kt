@@ -22,6 +22,8 @@ class AppUpdateViewModel(
     private val prefs: AppPrefs,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
+    private val installRequest = UpdateInstallRequest(updateManager)
+
     val state = updateManager.state
 
     private val _promptAllowed = MutableStateFlow(false)
@@ -79,7 +81,7 @@ class AppUpdateViewModel(
         viewModelScope.launch {
             runCatching {
                 val apk = updateManager.downloadUpdate(update)
-                install(apk)
+                installRequest.install(apk)
             }
         }
     }
@@ -87,14 +89,10 @@ class AppUpdateViewModel(
     /** Relance l'installation d'un APK déjà téléchargé, typiquement au retour des réglages Android. */
     fun onInstallDownloaded(apk: File) {
         _userStarted.value = true
-        runCatching { install(apk) }
+        viewModelScope.launch { runCatching { installRequest.install(apk) } }
     }
 
-    private fun install(apk: File) {
-        if (updateManager.canInstallPackages()) {
-            updateManager.installUpdate(apk)
-        } else {
-            updateManager.openInstallPermissionSettings()
-        }
+    fun resumeInstallAfterPermission() {
+        viewModelScope.launch { runCatching { installRequest.resumeAfterPermission() } }
     }
 }

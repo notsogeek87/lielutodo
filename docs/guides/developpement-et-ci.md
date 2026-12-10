@@ -19,8 +19,9 @@ node web/dev/fake-server.mjs 5173      # site + faux Vikunja, connexion demo / d
 ## CI et releases
 `.github/workflows/build.yml` : ktlint → tests → `assembleRelease` sur toute branche. `main` publie `v<version>`,
 `staging` publie la pre-release `staging-v<version>`. `<version>` = `<appVersionBase>.<run_number>`, le run number est
-aussi le `versionCode`. Signature : `app/debug.keystore` par défaut, ou secrets `KEYSTORE_*`. Changer de clé impose
-de désinstaller l'app.
+aussi le `versionCode`. Le workflow exige les secrets de signature sur `main` et
+contrôle le certificat du binaire avant de publier. Le keystore public sert au développement
+et peut signer le staging en l’absence de secrets. Voir le [guide de migration](migration-apk.md).
 
 ## Web
 Site statique sans build, déployé sur Vercel (Root Directory `web`). Voir `web/README.md`.

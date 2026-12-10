@@ -19,6 +19,7 @@ import com.lielu.todo.data.settings.SettingsRepository
 import com.lielu.todo.data.settings.SyncStatus
 import com.lielu.todo.data.settings.ThemeMode
 import com.lielu.todo.ui.describeImport
+import com.lielu.todo.ui.update.UpdateInstallRequest
 import com.lielu.todo.work.AutoBackupScheduler
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,6 +57,8 @@ class SettingsViewModel(
     private val notesSync: NotesSync,
 ) : ViewModel() {
     /** État brut de la bibliothèque ; l'écran le dessine à sa façon. */
+    private val installRequest = UpdateInstallRequest(updateManager)
+
     val updateState = updateManager.state
 
     private val opState = MutableStateFlow(OpState())
@@ -236,21 +239,17 @@ class SettingsViewModel(
         viewModelScope.launch {
             runCatching {
                 val apk = updateManager.downloadUpdate(update)
-                install(apk)
+                installRequest.install(apk)
             }
         }
     }
 
     /** Relance l'installation d'un APK déjà téléchargé (ex. après avoir autorisé les sources inconnues). */
     fun onInstallDownloadedRequested(apk: File) {
-        runCatching { install(apk) }
+        viewModelScope.launch { runCatching { installRequest.install(apk) } }
     }
 
-    private fun install(apk: File) {
-        if (updateManager.canInstallPackages()) {
-            updateManager.installUpdate(apk)
-        } else {
-            updateManager.openInstallPermissionSettings()
-        }
+    fun resumeInstallAfterPermission() {
+        viewModelScope.launch { runCatching { installRequest.resumeAfterPermission() } }
     }
 }

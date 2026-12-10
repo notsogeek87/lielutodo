@@ -25,11 +25,6 @@ jobs:
       PUBLISH: ${{ github.ref_name == 'staging' || github.ref_name == 'main' }}
       # Devient versionCode et dernier segment du versionName (voir app/build.gradle.kts).
       BUILD_NUMBER: ${{ github.run_number }}
-      # Clé de publication optionnelle. Sans ces secrets, l'APK est signé avec le keystore versionné
-      # (app/debug.keystore) : installable et mettable à jour, mais pas pour une vraie publication.
-      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -64,16 +59,28 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Decode release keystore (optional)
+      - name: Prepare release signing
+        id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-          else
-            echo "Pas de KEYSTORE_BASE64 : signature avec le keystore versionné."
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            if [ "$GITHUB_REF" = refs/heads/main ]; then
+              echo "::error::KEYSTORE_BASE64 est requis pour publier en production."
+              exit 1
+            fi
+            exit 0
           fi
+          if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Configuration de signature incomplète."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "private=true" >> "$GITHUB_OUTPUT"
 
       - name: Run Kotlin lint (ktlint)
         run: ./gradlew ktlintCheck --no-daemon
@@ -84,7 +91,26 @@ jobs:
       # Même tâche sur toutes les branches : une branche dont l'APK release ne se construit pas ne doit pas
       # pouvoir être fusionnée. Inclut lintVital (erreurs de lint fatales).
       - name: Build release APKs (staging + production)
-        run: ./gradlew assembleRelease --no-daemon
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -s "$RUNNER_TEMP/release.jks" ]; then
+            export KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          fi
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Remove temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Verify the production APK signer
+        if: github.ref_name == 'main' || (github.ref_name != 'staging' && steps.signing.outputs.private == 'true')
+        run: |
+          EXPECTED_SIGNER="$(sed -n 's/^productionSigningSha256=//p' gradle.properties)"
+          production_apk="$(find app/build/outputs/apk/production/release -name '*.apk' -print -quit)"
+          bash scripts/verify-production-signature.sh "$production_apk" "$EXPECTED_SIGNER"
 
       # Hors branches de livraison (main/staging), l'APK n'est pas publie en release :
       # on le joint en artefact du run pour pouvoir le telecharger et tester.
@@ -135,7 +161,7 @@ jobs:
 
             **L'app est déjà installée ?** Ouvrez-la : une fenêtre « Mise à jour disponible » vous guide
             (toucher « Installer », autoriser l'app à installer des applications si Android le demande, puis
-            confirmer « Mettre à jour »).
+            confirmer « Mettre à jour » si Android le demande).
 
             **Première installation, ou la fenêtre n'apparaît pas ?**
             1. Téléchargez `${{ steps.ids.outputs.app_slug }}-${{ steps.ids.outputs.version }}.apk` ci-dessous.

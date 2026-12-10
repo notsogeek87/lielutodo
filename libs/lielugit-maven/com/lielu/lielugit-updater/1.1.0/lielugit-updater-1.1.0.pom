@@ -9,7 +9,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>com.lielu</groupId>
   <artifactId>lielugit-updater</artifactId>
-  <version>1.0.0</version>
+  <version>1.1.0</version>
   <packaging>aar</packaging>
   <name>LieluGit Updater</name>
   <description>Headless Android library that checks GitHub Releases for a newer APK, downloads it and hands it to the system installer.</description>

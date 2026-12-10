@@ -53,6 +53,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.lielu.githubupdater.UpdateInfo
 import com.lielu.githubupdater.UpdateState
 import com.lielu.todo.BackupFileNames
@@ -79,6 +81,7 @@ fun SettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.resumeInstallAfterPermission() }
     val context = LocalContext.current
     val appName = stringResource(R.string.app_name)
     var showRestoreConfirm by remember { mutableStateOf<RestoreSource?>(null) }

@@ -73,16 +73,19 @@ source » si Android le demande. **Ensuite :** rien à faire, l'app propose elle
 
 ## Signature des APK
 
-Les APK release publiés par la CI sont signés avec la **clé de publication de LieluTodo** (`CN=LieluTodo, O=Lielu,
-C=FR`, SHA-256 `1E:59:40:FA:4F:EA:D7:2D:6E:50:7B:47:A9:7B:9B:B6:5C:57:C8:99:B2:03:88:3B:D6:01:3D:0B:5E:18:2A:6D`),
-fournie par les secrets du dépôt `KEYSTORE_BASE64` (le `.jks` encodé en base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS`,
-`KEY_PASSWORD`. La clé et son mot de passe sont archivés hors du dépôt : les perdre obligerait à désinstaller l'app
-à la mise à jour suivante. En local, un `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`,
-`keyPassword`) permet de signer de la même façon.
+La CI de production utilise la clé de publication LieluTodo, vérifiée sur les APK `v1.0.158` et
+`v1.0.361`. Le certificat `CN=LieluTodo, O=Lielu, C=FR` a pour SHA-256
+`1e5940fa4fead72d6e507b47a97b9bb65c57c899b203883bd6013d0b5e182a6d`.
+Le workflow vérifie cette empreinte sur l’APK avant publication. La clé privée est fournie via
+`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` et `KEY_PASSWORD`.
 
-Sans ces secrets (copie du modèle, build local), c'est le keystore **versionné** `app/debug.keystore` (mots de passe
-publics `android`) qui signe : pratique pour tester, mais n'importe qui peut signer avec, il ne doit donc jamais
-signer une app distribuée. **Changer de clé impose de désinstaller l'app une fois.**
+Sans clé privée, le build de production local est non signé. Un `keystore.properties` local
+(`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) permet de signer avec la clé de
+publication. Le keystore versionné sert au développement et au staging quand les secrets
+sont absents.
+
+Pour les anciens APK au certificat public et le diagnostic Android, voir le
+[guide de migration des APK](docs/guides/migration-apk.md).
 
 ## Build
 
