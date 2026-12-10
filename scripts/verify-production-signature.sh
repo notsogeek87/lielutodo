@@ -20,17 +20,25 @@ fi
 test -x "$apksigner"
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-debug="$(keytool -exportcert -keystore "$repo/app/debug.keystore" -storepass android -alias androiddebugkey | sha256sum)"
+debug_cert() {
+    keytool -exportcert -keystore "$repo/app/debug.keystore" -storepass android -alias androiddebugkey
+}
+debug="$(debug_cert | sha256sum)"
 debug="${debug%% *}"
+debug_key="$(debug_cert | openssl x509 -inform DER -pubkey -noout | openssl pkey -pubin -outform DER | sha256sum)"
+debug_key="${debug_key%% *}"
 
-certs="$("$apksigner" verify --print-certs "$apk")"
-mapfile -t signers < <(sed -nE 's/^Signer #[0-9]+ certificate SHA-256 digest: ([[:xdigit:]]+)$/\1/p' <<< "$certs")
-if [ "${#signers[@]}" -ne 1 ]; then
+certs="$("$apksigner" verify --verbose --print-certs "$apk")"
+# Build-Tools 37 qualifie le signataire par schéma (p. ex. « V2 Signer: »).
+signer_prefix='(V[0-9.]+ )?Signer( #[0-9]+)?:?'
+mapfile -t signers < <(sed -nE "s/^${signer_prefix} certificate SHA-256 digest: ([[:xdigit:]]+)$/\\3/p" <<< "$certs" | sort -u)
+mapfile -t keys < <(sed -nE "s/^${signer_prefix} public key SHA-256 digest: ([[:xdigit:]]+)$/\\3/p" <<< "$certs" | sort -u)
+if ! grep -Fxq 'Number of signers: 1' <<< "$certs" || [ "${#signers[@]}" -ne 1 ] || [ "${#keys[@]}" -ne 1 ]; then
     echo "::error::Un seul signataire de production est attendu."
     exit 1
 fi
 actual="${signers[0],,}"
-if [ "$actual" = "$debug" ] || [[ "$certs" == *"CN=Android Debug"* ]]; then
+if [ "$actual" = "$debug" ] || [ "${keys[0],,}" = "$debug_key" ] || [[ "$certs" == *"CN=Android Debug"* ]]; then
     echo "::error::Le certificat public de développement ne peut pas signer une release de production."
     exit 1
 fi
