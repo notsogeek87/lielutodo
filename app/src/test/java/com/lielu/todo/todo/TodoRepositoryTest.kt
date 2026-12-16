@@ -347,6 +347,52 @@ class TodoRepositoryTest {
         }
 
     @Test
+    fun successfulRefreshClearsPreviousNetworkAlert() =
+        runTest {
+            val server = FakeServer()
+            val repo = repo(server)
+            server.online = false
+            repo.refresh()
+            assertEquals("Serveur injoignable", repo.state.value.error)
+            server.online = true
+            repo.refresh()
+            assertFalse(repo.state.value.offline)
+            assertEquals(null, repo.state.value.error)
+        }
+
+    @Test
+    fun successfulRefreshPreservesRejectedWriteWarning() =
+        runTest {
+            val server = FakeServer()
+            val repo = repo(server)
+            repo.refresh()
+            server.refuse = { if (it == "PUT /projects/2/tasks") 400 else null }
+            repo.addTask("Refusée", 2)
+            advanceUntilIdle()
+            repo.refresh()
+            val error = repo.state.value.error
+            assertTrue(error?.contains("Modification refusée") == true)
+        }
+
+    @Test
+    fun successfulReadKeepsAlertForUnsentWrite() =
+        runTest {
+            val server = FakeServer()
+            val repo = repo(server)
+            repo.refresh()
+            server.refuse = { if (it == "PUT /projects/2/tasks") 503 else null }
+            repo.addTask("À envoyer", 2)
+            advanceUntilIdle()
+            repo.refresh()
+            assertEquals(1, repo.state.value.pending)
+            assertEquals("Serveur injoignable", repo.state.value.error)
+            server.refuse = { null }
+            repo.refresh()
+            assertEquals(0, repo.state.value.pending)
+            assertFalse(repo.state.value.error == "Serveur injoignable")
+        }
+
+    @Test
     fun offlineEditsAreQueuedAndSentLater() =
         runTest {
             val server = FakeServer()

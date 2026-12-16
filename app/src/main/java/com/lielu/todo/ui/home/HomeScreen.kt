@@ -62,8 +62,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.lielu.todo.calendar.CalendarSync
 import com.lielu.todo.data.model.Task
 import com.lielu.todo.data.settings.AppPrefs
@@ -79,6 +80,9 @@ import com.lielu.todo.ui.common.toggleDone
 import com.lielu.todo.ui.task.QuickAddSheet
 import com.lielu.todo.ui.task.TaskDetailScreen
 import com.lielu.todo.ui.task.add
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -207,21 +211,23 @@ fun HomeScreen(
 
     NotificationPermissionRequest()
 
-    // Comme Todoist : on resynchronise à chaque retour au premier plan.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { scope.launch { repository.refresh() } }
-
-    LaunchedEffect(state.error) {
-        val message = state.error ?: return@LaunchedEffect
-        snackbar.showSnackbar(
-            if (state.pending >
-                0
-            ) {
-                "$message · ${state.pending} modification(s) en attente"
-            } else {
-                message
-            },
-        )
-        repository.clearError()
+    // Attendre la synchro du retour au premier plan avant de relayer une alerte de fond.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, repository) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // Une pause interrompt l'affichage, mais laisse les écritures en cours se terminer.
+            scope.launch { repository.refresh() }.join()
+            repository.state
+                .map { it.error }
+                .distinctUntilChanged()
+                .collectLatest { message ->
+                    if (message == null) return@collectLatest
+                    val pending = repository.state.value.pending
+                    val suffix = if (pending > 0) " · $pending modification(s) en attente" else ""
+                    snackbar.showSnackbar(message + suffix)
+                    repository.clearError(message)
+                }
+        }
     }
 
     Scaffold(

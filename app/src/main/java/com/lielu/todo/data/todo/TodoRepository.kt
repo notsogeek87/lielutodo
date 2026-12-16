@@ -313,7 +313,15 @@ class TodoRepository(
             try {
                 val clean = flush()
                 pull(clean)
-                _state.update { it.copy(loaded = true, offline = false, lastSync = clock()) }
+                _state.update { s ->
+                    // Une lecture réussie ne suffit pas si l'envoi a échoué.
+                    s.copy(
+                        loaded = true,
+                        offline = false,
+                        lastSync = clock(),
+                        error = if (clean && s.error == UNREACHABLE) null else s.error,
+                    )
+                }
             } catch (e: IOException) {
                 reportError(e)
                 _state.update { it.copy(loaded = true) }
@@ -1033,13 +1041,13 @@ class TodoRepository(
         val unreachable = (e is IOException && e !is ApiException) || (e is ApiException && e.code >= HTTP_SERVER_ERROR)
         _state.update {
             it.copy(
-                error = if (unreachable) "Serveur injoignable" else e.message,
+                error = if (unreachable) UNREACHABLE else e.message,
                 offline = it.offline || unreachable,
             )
         }
     }
 
-    fun clearError() = _state.update { it.copy(error = null) }
+    fun clearError(message: String) = _state.update { if (it.error == message) it.copy(error = null) else it }
 
     // ---- Lectures en ligne qui alimentent le cache ----
 
@@ -1537,6 +1545,7 @@ class TodoRepository(
     }
 
     private companion object {
+        const val UNREACHABLE = "Serveur injoignable"
         const val SAVE_DELAY_MS = 150L
 
         /** Écart d'horloge toléré (appareil / serveur) pour reconnaître une création dont la réponse s'est perdue. */
