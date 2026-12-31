@@ -135,7 +135,17 @@ fun QuickAddSheet(
             }
         val children = subtasks.lines().map { it.trim() }.filter { it.isNotEmpty() }
         onAdd(
-            NewTask(title, projectId, due, priority, labels, parsed.repeatAfter, parsed.repeatMode, assignees, children),
+            NewTask(
+                title = title,
+                projectId = projectId,
+                due = due,
+                priority = priority,
+                labels = labels,
+                repeatAfter = parsed.repeatAfter,
+                repeatMode = parsed.repeatMode,
+                assignees = assignees,
+                subtasks = children,
+            ),
         )
         onDismiss()
     }

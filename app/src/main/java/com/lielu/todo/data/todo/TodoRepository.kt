@@ -161,7 +161,10 @@ class TodoRepository(
                 }
             }
         }
-        val changed = _state.value.tasks.filter { it.id in ids && it.done != done }.mapTo(mutableSetOf()) { it.id }
+        val changed =
+            _state.value.tasks
+                .filter { it.id in ids && it.done != done }
+                .mapTo(mutableSetOf()) { it.id }
         val at = if (done) Instant.ofEpochMilli(clock()) else null
         _state.update { s ->
             var ops = s.ops
