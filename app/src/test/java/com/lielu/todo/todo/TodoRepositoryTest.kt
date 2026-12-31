@@ -307,7 +307,8 @@ class TodoRepositoryTest {
             val root = repo.addTask("Parent", 2)
             val child = repo.addTask("Enfant", 2, parentId = root)
             val leaf = repo.addTask("Suite", 2, parentId = child)
-            assertEquals(listOf(root), repo.state.value.rootTasks.map { it.id })
+            val visible = repo.state.value.rootTasks
+            assertEquals(listOf(root), visible.map { it.id })
             repo.setDone(child, true)
             repo.setDone(leaf, false)
             val changed = repo.setDone(root, true)
