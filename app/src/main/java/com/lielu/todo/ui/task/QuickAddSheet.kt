@@ -92,6 +92,7 @@ fun QuickAddSheet(
     // L'heure est obligatoire dès qu'il y a une date : choisie après la date, ou demandée à l'envoi.
     var manualTime by remember { mutableStateOf<LocalTime?>(null) }
     var showTime by remember { mutableStateOf(false) }
+    var subtasks by remember { mutableStateOf("") }
     var submitAfterTime by remember { mutableStateOf(false) }
     var showDate by remember { mutableStateOf(false) }
     var showPriority by remember { mutableStateOf(false) }
@@ -132,7 +133,10 @@ fun QuickAddSheet(
             } else {
                 parsed.copy(date = date, time = chosen).dueInstant(LocalDateTime.now(zone), zone)
             }
-        onAdd(NewTask(title, projectId, due, priority, labels, parsed.repeatAfter, parsed.repeatMode, assignees))
+        val children = subtasks.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        onAdd(
+            NewTask(title, projectId, due, priority, labels, parsed.repeatAfter, parsed.repeatMode, assignees, children),
+        )
         onDismiss()
     }
 
@@ -162,6 +166,14 @@ fun QuickAddSheet(
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { submit() }),
+            )
+            TextField(
+                value = subtasks,
+                onValueChange = { subtasks = it },
+                placeholder = { Text("Sous-tâches (une par ligne)") },
+                maxLines = 3,
+                colors = borderlessFieldColors(),
+                modifier = Modifier.fillMaxWidth(),
             )
             LaunchedEffect(Unit) { focus.requestFocus() }
 
@@ -327,6 +339,7 @@ data class NewTask(
     val repeatAfter: Long = 0,
     val repeatMode: Int = 0,
     val assignees: List<User> = emptyList(),
+    val subtasks: List<String> = emptyList(),
 )
 
 fun TodoRepository.add(task: NewTask): Long =
@@ -338,7 +351,10 @@ fun TodoRepository.add(task: NewTask): Long =
         labels = task.labels,
         repeatAfter = task.repeatAfter,
         repeatMode = task.repeatMode,
-    ).also { id -> task.assignees.forEach { assign(id, it, true) } }
+    ).also { id ->
+        task.assignees.forEach { assign(id, it, true) }
+        task.subtasks.forEach { addTask(it, task.projectId, parentId = id) }
+    }
 
 private data class DateChoice(
     val date: LocalDate?,

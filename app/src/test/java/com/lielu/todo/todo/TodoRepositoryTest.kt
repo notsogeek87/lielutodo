@@ -301,6 +301,22 @@ class TodoRepositoryTest {
     ) = TodoRepository(server, cache, files, CoroutineScope(StandardTestDispatcher(testScheduler)))
 
     @Test
+    fun completeTreeAndUndoOnlyNewCompletions() =
+        runTest {
+            val repo = repo(FakeServer())
+            val root = repo.addTask("Parent", 2)
+            val child = repo.addTask("Enfant", 2, parentId = root)
+            val leaf = repo.addTask("Suite", 2, parentId = child)
+            repo.setDone(child, true)
+            repo.setDone(leaf, false)
+            val changed = repo.setDone(root, true)
+            assertEquals(setOf(root, leaf), changed)
+            assertTrue(repo.task(leaf)!!.done)
+            changed.forEach { repo.setDone(it, false) }
+            assertTrue(repo.task(child)!!.done)
+        }
+
+    @Test
     fun refreshLoadsProjectsLabelsAndTasks() =
         runTest {
             val server = FakeServer()

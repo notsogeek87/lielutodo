@@ -475,13 +475,18 @@ function completeTask(id, done) {
   if (!t) return;
   const row = $(`.task[data-id="${id}"]`);
   const run = () => {
-    const prev = { ...t };
-    const next = store.setDone(id, done);
+    const changed = [];
+    const next = store.setDone(id, done, changed);
     if (done) {
       const recurring = next && !next.done;
       toast(recurring ? `Reporté au ${dueText(next.due).toLowerCase()}` : 'Tâche terminée', {
         action: 'Annuler',
-        onAction: () => (recurring ? store.updateTask(prev, false, false) : store.setDone(id, false)),
+        onAction: () => {
+          for (const prev of changed) {
+            const current = store.task(prev.id);
+            if (current) store.updateTask({ ...current, done: false, due: prev.due }, false, false);
+          }
+        },
       });
     }
   };

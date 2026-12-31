@@ -330,3 +330,21 @@ test('une tâche du même titre créée avant le premier envoi n\'est pas prise 
   assert.equal(srv.tasks.size, 2);
   assert.equal(store.state.tasks.filter((t) => t.title === 'Pain').length, 2);
 });
+
+test('terminer une tâche clôt ses descendants ouverts uniquement', () => {
+  const { store, srv } = fresh();
+  srv.online = false;
+  const add = (title, parentId) => store.addTask({ title, projectId: 2, parentId });
+  const root = add('Parent');
+  const child = add('Enfant', root);
+  store.setDone(child, true);
+  const leaf = add('Suite', child);
+  const other = add('Autre');
+  const changed = [];
+  store.setDone(root, true, changed);
+  assert.deepEqual(changed.map(t => t.id), [root, leaf]);
+  assert.equal(store.task(leaf).done, true);
+  assert.equal(store.task(other).done, false);
+  store.setDone(root, false);
+  assert.equal(store.task(child).done, true);
+});

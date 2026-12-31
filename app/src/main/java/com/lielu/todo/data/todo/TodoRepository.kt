@@ -147,10 +147,35 @@ class TodoRepository(
     fun setDone(
         id: Long,
         done: Boolean,
-    ) {
-        val task = task(id) ?: return
-        updateTask(task.copy(done = done, doneAt = if (done) Instant.ofEpochMilli(clock()) else null))
-        if (done && !task.done) onCompleted()
+    ): Set<Long> {
+        val root = task(id) ?: return emptySet()
+        if (root.done == done) return emptySet()
+        val ids = mutableSetOf(id)
+        if (done) {
+            val children = _state.value.tasks.groupBy { it.parentId }
+            val queue = ArrayDeque<Long>()
+            queue.add(id)
+            while (queue.isNotEmpty()) {
+                for (child in children[queue.removeFirst()].orEmpty()) {
+                    if (ids.add(child.id)) queue.add(child.id)
+                }
+            }
+        }
+        val changed = _state.value.tasks.filter { it.id in ids && it.done != done }.mapTo(mutableSetOf()) { it.id }
+        val at = if (done) Instant.ofEpochMilli(clock()) else null
+        _state.update { s ->
+            var ops = s.ops
+            val tasks =
+                s.tasks.map {
+                    if (it.id !in changed) return@map it
+                    ops = enqueue(ops, PendingOp(PendingOp.Kind.UPDATE, it.id))
+                    it.copy(done = done, doneAt = at)
+                }
+            s.copy(tasks = tasks, ops = ops)
+        }
+        flushSoon()
+        if (done) onCompleted()
+        return changed
     }
 
     fun deleteTask(id: Long) {

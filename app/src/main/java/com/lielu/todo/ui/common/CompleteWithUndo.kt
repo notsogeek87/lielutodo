@@ -15,11 +15,11 @@ fun CoroutineScope.toggleDone(
     task: Task,
     done: Boolean,
 ) {
-    repository.setDone(task.id, done)
+    val changed = repository.setDone(task.id, done)
     if (!done) return
     launch {
         snackbar.currentSnackbarData?.dismiss()
         val result = snackbar.showSnackbar("Tâche terminée", "Annuler", duration = SnackbarDuration.Short)
-        if (result == SnackbarResult.ActionPerformed) repository.setDone(task.id, false)
+        if (result == SnackbarResult.ActionPerformed) changed.forEach { repository.setDone(it, false) }
     }
 }

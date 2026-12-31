@@ -26,6 +26,7 @@ export function mountComposer(root, ctx, opts = {}) {
       <div class="c-fields">
         <input class="c-title" placeholder="${esc(opts.placeholder || 'ex. Appeler Marie demain 9h #Perso @urgent p1')}" maxlength="250" autocomplete="off" enterkeyhint="done">
         <textarea class="c-desc" rows="1" placeholder="Description"></textarea>
+        <textarea class="c-desc" data-subtasks rows="1" placeholder="Sous-tâches (une par ligne)"></textarea>
       </div>
       <div class="c-chips"></div>
       ${opts.modal ? '' : ''}
@@ -37,6 +38,7 @@ export function mountComposer(root, ctx, opts = {}) {
       </div>
     </div>`;
   const title = $('.c-title', root);
+  const subtasks = $('[data-subtasks]', root);
   const desc = $('.c-desc', root);
   const chips = $('.c-chips', root);
   const submit = $('[data-submit]', root);
@@ -127,11 +129,15 @@ export function mountComposer(root, ctx, opts = {}) {
       description: desc.value.trim(), parentId: opts.parentId || 0, repeatAfter: e.repeatAfter, repeatMode: e.repeatMode,
       assignees: e.assignees,
     });
+    for (const line of subtasks.value.split('\n')) {
+      if (line.trim()) store.addTask({ title: line.trim(), projectId: e.pid, parentId: id });
+    }
     opts.onSubmit?.(id, e.pid);
     if (!opts.modal) {
       // Saisie en rafale : on garde le formulaire ouvert, vide, avec la même date/priorité de départ.
       title.value = '';
-      desc.value = '';
+      desc.value = subtasks.value = '';
+      subtasks.style.height = '';
       for (const k of ['labels', 'level', 'repeatAfter', 'repeatMode', 'assignees']) delete manual[k];
       if (opts.due == null) delete manual.due; else manual.due = opts.due;
       draw();
@@ -145,6 +151,10 @@ export function mountComposer(root, ctx, opts = {}) {
   });
   desc.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); submitNow(); }
+  });
+  subtasks.addEventListener('input', () => {
+    subtasks.style.height = 'auto';
+    subtasks.style.height = Math.min(120, subtasks.scrollHeight) + 'px';
   });
   desc.addEventListener('input', () => { desc.style.height = 'auto'; desc.style.height = `${desc.scrollHeight}px`; });
   submit.addEventListener('click', submitNow);

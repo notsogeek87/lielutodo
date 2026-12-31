@@ -226,20 +226,34 @@ export function createStore(api) {
     },
 
     /** Renvoie la tâche mise à jour. Une tâche répétée reste ouverte avec sa prochaine échéance. */
-    setDone(id, done) {
-      const t = taskById(id);
-      if (!t) return null;
-      let next = { ...t, done };
-      if (done && isRecurring(t) && t.due != null) {
-        next = { ...t, done: false, due: nextOccurrence(t.due, t.repeatAfter, t.repeatMode) };
+    setDone(id, done, changed = []) {
+      const root = taskById(id);
+      if (!root || root.done === done) return root;
+      const ids = new Set([id]);
+      if (done) {
+        const children = new Map();
+        for (const t of state.tasks) {
+          if (!children.has(t.parentId)) children.set(t.parentId, []);
+          children.get(t.parentId).push(t.id);
+        }
+        // Le parcours du Set visite aussi les descendants ajoutés en cours de route.
+        for (const parent of ids) {
+          for (const child of children.get(parent) || []) ids.add(child);
+        }
       }
-      // On envoie `done` réel : c'est le serveur qui fait avancer la récurrence, la réponse remplace le local.
-      set({
-        tasks: state.tasks.map((x) => (x.id === id ? next : x)),
-        ops: enqueue(state.ops, { kind: 'update', taskId: id, flag: false, done }),
+      let ops = state.ops;
+      const tasks = state.tasks.map((t) => {
+        if (!ids.has(t.id) || t.done === done) return t;
+        changed.push(t);
+        ops = enqueue(ops, { kind: 'update', taskId: t.id, flag: false, done });
+        if (done && isRecurring(t) && t.due != null) {
+          return { ...t, done: false, due: nextOccurrence(t.due, t.repeatAfter, t.repeatMode) };
+        }
+        return { ...t, done };
       });
+      set({ tasks, ops });
       flushSoon();
-      return next;
+      return taskById(id);
     },
 
     deleteTask(id) {
