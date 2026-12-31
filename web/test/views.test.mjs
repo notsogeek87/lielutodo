@@ -22,6 +22,7 @@ test('boîte de réception triée comme l\'APK : date, sans date à la fin, puis
       task({ id: 5, position: 0, priority: 3 }),
       task({ id: 6, reminders: [{ at: at(4, 8), relativeTo: '' }] }),
       task({ id: 7, done: true, due: at(6, 8) }),
+      task({ id: -2, parentId: -1 }),
       task({ id: 8, done: true, due: at(7, 8), parentId: 3 }),
     ],
     filterResults: {},
@@ -29,7 +30,7 @@ test('boîte de réception triée comme l\'APK : date, sans date à la fin, puis
   const view = buildView(state, { name: 'inbox' }, ui, at(1, 8));
   assert.deepEqual(ids(view), [3, 4, 2, 1, 6, 5]);
   const withDone = buildView(state, { name: 'inbox' }, { showDone: new Set([1]) }, at(1, 8));
-  assert.deepEqual(ids(withDone), [...ids(view), 8, 7]);
+  assert.deepEqual(ids(withDone), [...ids(view), 7]);
   assert.equal(view.draggable, false);
 });
 
@@ -37,7 +38,7 @@ test('un projet garde l\'ordre manuel', () => {
   const state = {
     defaultProjectId: 9,
     projects: [{ id: 1, title: 'Courses' }, { id: 9, title: 'Inbox' }],
-    tasks: [task({ id: 1, position: 2, due: at(2, 9) }), task({ id: 2, position: 1 })],
+    tasks: [task({ id: 3, parentId: 99 }), task({ id: 1, position: 2, due: at(2, 9) }), task({ id: 2, position: 1 })],
     filterResults: {},
   };
   const view = buildView(state, { name: 'project', id: 1 }, ui, at(1, 8));

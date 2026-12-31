@@ -25,7 +25,6 @@ const ui = {
   sidebarOpen: false,
   collapsedSections: new Set(LS.get('collapsedSections', [])),
   collapsedProjects: new Set(LS.get('collapsedProjects', [])),
-  collapsedTasks: new Set(LS.get('collapsedTasks', [])),
   showDone: new Set(LS.get('showDone', [])),
   upcomingStart: null,
 };
@@ -33,7 +32,6 @@ const persistUi = () => {
   LS.set('sidebarCollapsed', ui.sidebarCollapsed);
   LS.set('collapsedSections', [...ui.collapsedSections]);
   LS.set('collapsedProjects', [...ui.collapsedProjects]);
-  LS.set('collapsedTasks', [...ui.collapsedTasks]);
   LS.set('showDone', [...ui.showDone]);
 };
 
@@ -436,7 +434,7 @@ function renderContent() {
     </div>${view.subtitle ? `<div class="view-sub">${esc(view.subtitle)}</div>` : ''}`;
 
   const strip = view.upcoming ? weekStrip(view) : '';
-  const sections = view.sections.map((sec) => sectionHtml(sec, view, s, ui)).join('');
+  const sections = view.sections.map((sec) => sectionHtml(sec, view, s)).join('');
   const empty = !total && view.empty && !(view.kind === 'upcoming')
     ? `<div class="empty"><div class="big">${view.empty.icon}</div><h2>${esc(view.empty.title)}</h2><p>${esc(view.empty.text)}</p></div>` : '';
 
@@ -536,7 +534,7 @@ function openSearch() {
       const f = fold(q);
       s.projects.filter((p) => fold(p.title).includes(f)).slice(0, 5).forEach((p) => items.push({ label: p.title, href: `#/project/${p.id}`, icon: 'hash', sub: 'Projet' }));
       s.labels.filter((l) => fold(l.title).includes(f)).slice(0, 5).forEach((l) => items.push({ label: l.title, href: `#/label/${l.id}`, icon: 'tag', sub: 'Étiquette' }));
-      searchTasks(s.tasks, s.projects, q).sort((a, b) => Number(a.done) - Number(b.done)).slice(0, 30).forEach((t) => {
+      searchTasks(s.tasks.filter((t) => !t.parentId), s.projects, q).sort((a, b) => Number(a.done) - Number(b.done)).slice(0, 30).forEach((t) => {
         const p = s.projects.find((x) => x.id === t.projectId);
         items.push({ label: t.title, task: t.id, icon: 'checkCircle', sub: `${p ? p.title : ''}${t.due != null ? ` · ${dueText(t.due)}` : ''}${t.done ? ' · terminée' : ''}` });
       });
@@ -709,7 +707,6 @@ async function onClick(e) {
   const id = Number(el.dataset.id);
   switch (act) {
     case 'check': { const row = el.closest('.task'); const t = store.task(Number(row.dataset.id)); completeTask(t.id, !t.done); break; }
-    case 'fold': e.stopPropagation(); ui.collapsedTasks.has(id) ? ui.collapsedTasks.delete(id) : ui.collapsedTasks.add(id); persistUi(); render(); break;
     case 'fold-project': e.stopPropagation(); ui.collapsedProjects.has(id) ? ui.collapsedProjects.delete(id) : ui.collapsedProjects.add(id); persistUi(); render(); break;
     case 'fold-section': { const k = el.dataset.key; ui.collapsedSections.has(k) ? ui.collapsedSections.delete(k) : ui.collapsedSections.add(k); persistUi(); render(); break; }
     case 'toggle-sidebar':

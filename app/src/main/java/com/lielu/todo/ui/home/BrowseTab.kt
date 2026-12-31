@@ -113,7 +113,7 @@ fun BrowseTab(
     var labelsOpen by rememberSaveable { mutableStateOf(true) }
     var filtersOpen by rememberSaveable { mutableStateOf(true) }
     val openCount =
-        state.tasks
+        state.rootTasks
             .filter { !it.done }
             .groupingBy { it.projectId }
             .eachCount()
@@ -133,7 +133,7 @@ fun BrowseTab(
                         onClick = { showFailed = true },
                     )
                 }
-                val favorites = state.tasks.count { it.isFavorite && !it.done }
+                val favorites = state.rootTasks.count { it.isFavorite && !it.done }
                 BrowseRow(
                     Icons.Outlined.StarOutline,
                     "Favoris",
@@ -213,7 +213,7 @@ fun BrowseTab(
                         )
                     }
                     state.labels.forEach { label ->
-                        val count = state.tasks.count { t -> !t.done && t.labels.any { it.id == label.id } }
+                        val count = state.rootTasks.count { t -> !t.done && t.labels.any { it.id == label.id } }
                         BrowseRow(
                             Icons.AutoMirrored.Outlined.Label,
                             label.title,

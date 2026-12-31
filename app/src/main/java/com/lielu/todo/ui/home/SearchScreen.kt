@@ -44,7 +44,7 @@ fun SearchScreen(
     val state by repository.state.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
-    val results = remember(query, state.tasks) { searchTasks(state.tasks, query) }
+    val results = remember(query, state.rootTasks) { searchTasks(state.rootTasks, query) }
     val projects = state.projects.associate { it.id to it.title }
     val projectColors = projectColors(state.projects)
     val today = LocalDate.now()

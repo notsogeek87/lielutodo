@@ -63,7 +63,7 @@ fun widgetTasks(
         }
     }
     return tasks
-        .filter { !it.done && inScope(it) && matchesPeriod(it, today, config) }
+        .filter { it.parentId == 0L && !it.done && inScope(it) && matchesPeriod(it, today, config) }
         .sortedWith(
             compareBy<Task, java.time.Instant?>(nullsLast()) { it.plannedAt }
                 .thenByDescending { it.priority }

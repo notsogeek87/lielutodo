@@ -383,7 +383,7 @@ private fun InboxTab(
         return
     }
     val tasks =
-        state.tasks
+        state.rootTasks
             .filter {
                 (showDone || !it.done) &&
                     when (filter) {

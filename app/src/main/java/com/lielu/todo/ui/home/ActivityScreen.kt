@@ -52,7 +52,7 @@ fun ActivityScreen(
 ) {
     val state by repository.state.collectAsStateWithLifecycle()
     val stats = remember(state.tasks) { productivity(state.tasks, LocalDate.now()) }
-    val events = remember(state.tasks) { recentActivity(state.tasks) }
+    val events = remember(state.tasks) { recentActivity(state.rootTasks) }
     val accent = LocalTodoColors.current.today
     val max = (stats.lastDays.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
 

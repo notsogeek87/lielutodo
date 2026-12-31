@@ -80,7 +80,10 @@ export function mountKanban(root, { api, project, viewId, listHref, navigate, op
     const nextBuckets = nextView ? await loadBuckets(api, `${viewsPath}/${nextView.id}`) : [];
     views = nextViews;
     view = nextView;
-    buckets = nextBuckets;
+    buckets = nextBuckets.map((bucket) => ({
+      ...bucket,
+      tasks: bucket.tasks.filter((t) => !t.related_tasks?.parenttask?.length),
+    }));
   }
 
   async function run(work, sync = false) {

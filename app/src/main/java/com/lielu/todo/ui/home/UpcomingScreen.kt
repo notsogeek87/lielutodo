@@ -198,14 +198,14 @@ private fun AgendaView(
     val projectColors = remember(state.projects) { projectColors(state.projects) }
     val overdue =
         remember(state.tasks, today) {
-            state.tasks
+            state.rootTasks
                 .filter { !it.done && it.plannedAt != null && it.plannedAt!!.localDate(zone).isBefore(today) }
                 .sortedBy { it.plannedAt }
         }
     val entries =
         remember(state.tasks, settings, today) {
             val occurrences =
-                upcomingOccurrences(state.tasks, settings, today, today.plusDays(AGENDA_DAYS - 1L), zone)
+                upcomingOccurrences(state.rootTasks, settings, today, today.plusDays(AGENDA_DAYS - 1L), zone)
             agendaEntries(occurrences, today, AGENDA_DAYS, settings.sort, zone)
         }
     val dayIndex =
@@ -490,7 +490,7 @@ private fun ThreeDaysView(
     val days = remember(start) { (0 until DAYS_SHOWN).map { start.plusDays(it.toLong()) } }
     val occurrences =
         remember(state.tasks, settings, start) {
-            upcomingOccurrences(state.tasks, settings, start, start.plusDays(DAYS_SHOWN - 1L), zone)
+            upcomingOccurrences(state.rootTasks, settings, start, start.plusDays(DAYS_SHOWN - 1L), zone)
         }
     val projectColors = remember(state.projects) { state.projects.associate { it.id to it.hexColor } }
     val projectColor = { id: Long -> projectColors[id].orEmpty() }

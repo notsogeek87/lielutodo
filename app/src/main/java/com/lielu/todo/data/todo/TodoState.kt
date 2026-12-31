@@ -93,6 +93,7 @@ data class TodoState(
     /** Le dernier essai de synchronisation a échoué faute de réseau ou de serveur. */
     val offline: Boolean = false,
 ) {
+    val rootTasks: List<Task> get() = tasks.filter { it.parentId == 0L }
     val pending: Int get() = ops.size
     val unreadNotifications: Int get() = notifications.count { !it.read }
     val inboxId: Long get() =

@@ -127,8 +127,8 @@ fun TaskListScreen(
             target.filterId != null -> state.filterResults[target.filterId].orEmpty().map { live[it.id] ?: it }
             else -> state.tasks.filter { t -> t.labels.any { it.id == target.labelId } }
         }
-    val open = all.filter { !it.done }
-    val completed = all.filter { it.done }
+    val open = all.filter { it.parentId == 0L && !it.done }
+    val completed = all.filter { it.parentId == 0L && it.done }
     val projects = state.projects.associate { it.id to it.title }
     val projectColors = projectColors(state.projects)
     val sortWithCompleted = projectId != null && showDone
@@ -140,23 +140,16 @@ fun TaskListScreen(
 
     // Ordre local pendant un glisser-déposer ; remis à zéro dès que la liste change.
     val roots =
-        run {
-            val ids = open.map { it.id }.toSet()
-            val sorted =
-                if (sortWithCompleted) {
-                    open.sortedWith(taskOrderWithCompleted)
-                } else if (manualOrder) {
-                    open.sortedWith(compareBy<Task> { it.position }.thenBy { it.id })
-                } else {
-                    open.sortedWith(
-                        compareBy<Task> { it.dueDate == null }.thenBy { it.dueDate }.thenByDescending { it.priority },
-                    )
-                }
-            // Une sous-tâche dont la parente est dans la liste s'affiche sous elle ; sinon elle est à la racine.
-            if (sortWithCompleted) sorted else sorted.filter { it.parentId == 0L || it.parentId !in ids }
+        if (sortWithCompleted) {
+            open.sortedWith(taskOrderWithCompleted)
+        } else if (manualOrder) {
+            open.sortedWith(compareBy<Task> { it.position }.thenBy { it.id })
+        } else {
+            open.sortedWith(
+                compareBy<Task> { it.dueDate == null }.thenBy { it.dueDate }.thenByDescending { it.priority },
+            )
         }
-    val childrenOf = open.filter { it.parentId != 0L }.groupBy { it.parentId }
-    val doneChildren = all.filter { it.done && it.parentId != 0L }.groupBy { it.parentId }
+    val childrenOf = state.tasks.filter { it.parentId != 0L }.groupBy { it.parentId }
     var localOrder by remember(roots.map { it.id }) { mutableStateOf(roots.map { it.id }) }
     val rootById = roots.associateBy { it.id }
     val ordered = localOrder.mapNotNull { rootById[it] }
@@ -300,32 +293,17 @@ fun TaskListScreen(
                                     },
                                 ),
                     ) {
-                        val kids =
-                            childrenOf[task.id].orEmpty().sortedWith(
-                                compareBy<Task> { it.position }.thenBy { it.id },
-                            )
-                        val total = kids.size + doneChildren[task.id].orEmpty().size
+                        val kids = childrenOf[task.id].orEmpty()
+                        val progress = if (kids.isEmpty()) null else "${kids.count { it.done }}/${kids.size}"
                         TaskRow(
                             task = task,
                             today = today,
                             projectName = if (projectId == null) projects[task.projectId] else null,
                             projectColor = projectColors[task.projectId],
-                            subtasks = if (total > 0) "${total - kids.size}/$total" else null,
+                            subtasks = progress,
                             onToggle = { d -> scope.toggleDone(repository, snackbar, task, d) },
                             onClick = { onOpenTask(task.id) },
                         )
-                        if (!sortWithCompleted) {
-                            kids.forEach { kid ->
-                                TaskRow(
-                                    task = kid,
-                                    today = today,
-                                    projectName = null,
-                                    indent = 1,
-                                    onToggle = { d -> scope.toggleDone(repository, snackbar, kid, d) },
-                                    onClick = { onOpenTask(kid.id) },
-                                )
-                            }
-                        }
                     }
                 }
                 if (ordered.isEmpty() && (!showDone || done.isEmpty())) item { EmptyState("Aucune tâche.") }

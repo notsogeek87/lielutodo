@@ -30,22 +30,7 @@ export const smartDayOrder = (a, b) => Number(!hasTime(a.due)) - Number(!hasTime
   || a.due - b.due || b.priority - a.priority || byPosition(a, b);
 const doneAt = (t) => Date.parse(t.raw?.done_at) || 0;
 
-export const openTasks = (state) => state.tasks.filter((t) => !t.done);
-
-/** Tâches d'un projet : racines triées, chaque racine suivie de ses sous-tâches. */
-export function projectTree(tasks, showDone, order = byPosition) {
-  const visible = tasks.filter((t) => showDone || !t.done);
-  const ids = new Set(visible.map((t) => t.id));
-  const children = new Map();
-  visible.filter((t) => t.parentId && ids.has(t.parentId)).forEach((t) => {
-    if (!children.has(t.parentId)) children.set(t.parentId, []);
-    children.get(t.parentId).push(t);
-  });
-  const roots = visible.filter((t) => !t.parentId || !ids.has(t.parentId))
-    .sort((a, b) => Number(a.done) - Number(b.done) || order(a, b));
-  children.forEach((list) => list.sort((a, b) => Number(a.done) - Number(b.done) || byPosition(a, b)));
-  return { roots, children };
-}
+export const openTasks = (state) => state.tasks.filter((t) => !t.parentId && !t.done);
 
 /**
  * @returns {{title:string, icon:string, color?:string, sections:object[], kind:string, projectId?:number,
@@ -65,14 +50,13 @@ export function buildView(state, route, ui, now = Date.now()) {
       // La boîte de réception réunit aussi les tâches des autres projets affectées à l'utilisateur connecté.
       const mine = (t) => route.name === 'inbox' && state.user?.id && t.assignees?.some((a) => a.id === state.user.id);
       const isInbox = route.name === 'inbox';
-      const tasks = state.tasks.filter((t) => t.projectId === project.id || mine(t));
-      const { roots, children } = isInbox || showDone
-        ? { roots: tasks.filter((t) => showDone || !t.done).sort(taskOrderWithCompleted) }
-        : projectTree(tasks, false);
+      const roots = state.tasks
+        .filter((t) => !t.parentId && (showDone || !t.done) && (t.projectId === project.id || mine(t)))
+        .sort(isInbox || showDone ? taskOrderWithCompleted : byPosition);
       return {
         ...base, title: project.title, project, projectId: project.id, color: colorOf(project.hex), draggable: !isInbox && !showDone,
         icon: route.name === 'inbox' ? 'inbox' : 'hash', showProject: route.name === 'inbox',
-        sections: roots.length ? [{ key: 'all', tasks: roots, children }] : [],
+        sections: roots.length ? [{ key: 'all', tasks: roots }] : [],
         empty: { icon: '🌤️', title: 'Rien à faire ici', text: 'Ajoutez une tâche pour commencer.' },
       };
     }
@@ -113,7 +97,7 @@ export function buildView(state, route, ui, now = Date.now()) {
     case 'filter': {
       const filter = state.filters.find((f) => f.id === route.id);
       const ids = new Set(state.filterResults[route.id] || []);
-      const tasks = state.tasks.filter((t) => ids.has(t.id) && !t.done).sort(byDueThenPriority);
+      const tasks = open.filter((t) => ids.has(t.id)).sort(byDueThenPriority);
       return {
         ...base, title: filter ? filter.title : 'Filtre', icon: 'filters', canAdd: false, showProject: true,
         subtitle: filter ? filter.query : '',
@@ -122,7 +106,7 @@ export function buildView(state, route, ui, now = Date.now()) {
       };
     }
     case 'completed': {
-      const tasks = state.tasks.filter((t) => t.done).sort((a, b) => doneAt(b) - doneAt(a));
+      const tasks = state.tasks.filter((t) => !t.parentId && t.done).sort((a, b) => doneAt(b) - doneAt(a));
       const groups = new Map();
       tasks.forEach((t) => {
         const k = startOfDay(doneAt(t) || now);
@@ -160,10 +144,9 @@ export function taskRow(t, state, o = {}) {
   ].filter(Boolean).join('');
   const where = o.showProject && project
     ? `<span class="t-project" title="${esc(project.title)}"><span>${esc(project.title)}</span><i class="dot" style="background:${colorOf(project.hex)};margin:0"></i></span>` : '';
-  const cls = ['task', t.done ? 'done' : '', o.child ? 'child' : ''].filter(Boolean).join(' ');
+  const cls = ['task', t.done ? 'done' : ''].filter(Boolean).join(' ');
   return `<div class="${cls}" data-id="${t.id}" ${o.draggable ? 'draggable="true"' : ''}>
     ${o.draggable ? `<span class="t-grip" aria-hidden="true">${icon('drag', 16)}</span>` : ''}
-    ${o.hasChildren ? `<button class="t-fold" data-act="fold" data-id="${t.id}" aria-label="Replier">${icon(o.collapsed ? 'chevronRight' : 'chevronDown', 14)}</button>` : ''}
     <button class="check p${lvl}${t.done ? ' is-done' : ''}" data-act="check" aria-label="${t.done ? 'Rouvrir la tâche' : 'Terminer la tâche'}">${icon('check', 12)}</button>
     <div class="t-body">
       <div class="t-title">${esc(t.title)}</div>
@@ -174,20 +157,9 @@ export function taskRow(t, state, o = {}) {
   </div>`;
 }
 
-export function sectionHtml(sec, view, state, ui) {
+export function sectionHtml(sec, view, state) {
   const tasks = sec.tasks;
-  const rows = [];
-  if (sec.children) {
-    const render = (t, child) => {
-      const kids = sec.children.get(t.id) || [];
-      const collapsed = ui.collapsedTasks.has(t.id);
-      rows.push(taskRow(t, state, { draggable: view.draggable && !child, child, hasChildren: kids.length > 0, collapsed, showProject: view.showProject }));
-      if (!collapsed) kids.forEach((k) => render(k, true));
-    };
-    tasks.forEach((t) => render(t, false));
-  } else {
-    tasks.forEach((t) => rows.push(taskRow(t, state, { showProject: view.showProject })));
-  }
+  const rows = tasks.map((t) => taskRow(t, state, { draggable: view.draggable, showProject: view.showProject }));
   let head = '';
   if (sec.heading) {
     head = `<div class="sec-head"><span>${esc(sec.heading)}</span><span class="sub">${tasks.length || ''}</span><span class="grow"></span>${sec.reschedule ? '<button class="link" data-act="reschedule">Reporter</button>' : ''}${sec.addDay ? `<button class="icon-btn" data-act="add-day" data-day="${sec.day}" aria-label="Ajouter une tâche ce jour-là">${icon('plus', 16)}</button>` : ''}</div>`;
