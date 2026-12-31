@@ -1,4 +1,5 @@
 // Fenêtre de détail d'une tâche : titre, description, sous-tâches, commentaires, et colonne de réglages.
+import { session, taskLink } from './api.js';
 import { colorOf, isRecurring, todoistLevel, vikunjaPriority } from './model.js';
 import { dueKind, dueText, repeatLabel, timeText } from './dates.js';
 import { icon } from './icons.js';
@@ -18,6 +19,25 @@ const reminderText = (r) => {
   }
   return r.at ? dueText(r.at) : '';
 };
+
+async function shareTaskLink(id) {
+  const url = taskLink(session.load()?.baseUrl, id);
+  if (!url) return toast('Synchronisez la tâche avant de partager son lien');
+  if (navigator.share) {
+    try {
+      await navigator.share({ url });
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('Lien de la tâche copié');
+  } catch {
+    window.prompt('Copier le lien de la tâche', url);
+  }
+}
 
 export function openDetail(ctx, taskId) {
   const { store, completeTask } = ctx;
@@ -231,11 +251,13 @@ export function openDetail(ctx, taskId) {
     } else if (act === 'more') {
       const v = await menu(el, [
         { value: 'fav', label: t.isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris', icon: 'star' },
+        { value: 'share', label: navigator.share ? 'Partager le lien' : 'Copier le lien', icon: 'link' },
         { value: 'dup', label: 'Dupliquer', icon: 'copy' },
         { sep: true },
         { value: 'del', label: 'Supprimer la tâche', icon: 'trash', danger: true },
       ]);
       if (v === 'fav') patch({ isFavorite: !t.isFavorite });
+      else if (v === 'share') await shareTaskLink(t.id);
       else if (v === 'dup') { store.duplicateTask(t.id); toast('Tâche dupliquée'); }
       else if (v === 'del') {
         if (await confirmDialog(`Supprimer « ${t.title} » ?`)) {

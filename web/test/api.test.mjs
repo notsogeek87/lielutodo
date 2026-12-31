@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.location = { protocol: 'https:' };
-const { DEFAULT_SERVER, login, preferDirect, createApi, ApiError, NetworkError } = await import('../js/api.js');
+const { DEFAULT_SERVER, taskLink, login, preferDirect, createApi, ApiError, NetworkError } = await import('../js/api.js');
 
 const NOT_DEPLOYED = { status: 404, html: true };
 
@@ -132,4 +132,11 @@ test('session fermée : plus rien ne part', async () => {
   const api = createApi(() => null, () => {}, () => {});
   await assert.rejects(api('POST', '/tasks/1'), (e) => e instanceof NetworkError);
   assert.deepEqual(log, []);
+});
+
+test('le lien de tâche garde le chemin du serveur sans identifiants ni paramètres', () => {
+  assert.equal(taskLink('https://user:pass@example.org/vk/?token=x#secret', 42), 'https://example.org/vk/tasks/42');
+  assert.equal(taskLink(DEFAULT_SERVER, 42), 'https://task.lielu.eu/tasks/42');
+  assert.equal(taskLink(DEFAULT_SERVER, -1), null);
+  assert.equal(taskLink(DEFAULT_SERVER, 0), null);
 });

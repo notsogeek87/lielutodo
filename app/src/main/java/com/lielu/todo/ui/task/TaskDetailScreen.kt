@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lielu.todo.LieluApplication
 import com.lielu.todo.data.model.Reminder
 import com.lielu.todo.data.model.Task
 import com.lielu.todo.data.todo.QuickAdd
@@ -243,6 +245,9 @@ fun TaskDetailScreen(
                     ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour") }
                 },
                 actions = {
+                    IconButton(onClick = { shareTaskLink(context, task.id) }) {
+                        Icon(Icons.Filled.Share, contentDescription = "Partager le lien de la tâche")
+                    }
                     IconButton(onClick = { repository.updateTask(task.copy(isFavorite = !task.isFavorite)) }) {
                         Icon(
                             if (task.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
@@ -781,3 +786,31 @@ private fun humanSize(bytes: Long): String =
         bytes >= 1024 -> "${bytes / 1024} Ko"
         else -> "$bytes o"
     }
+
+private fun shareTaskLink(
+    context: Context,
+    id: Long,
+) {
+    if (id <= 0) {
+        Toast.makeText(context, "Synchronisez la tâche avant de partager son lien", Toast.LENGTH_LONG).show()
+        return
+    }
+    val session = (context.applicationContext as LieluApplication).container.session
+    val server = Uri.parse(session.baseUrl)
+    val authority = server.encodedAuthority?.substringAfterLast('@')
+    val link =
+        server
+            .buildUpon()
+            .encodedAuthority(authority)
+            .clearQuery()
+            .fragment(null)
+            .appendPath("tasks")
+            .appendPath(id.toString())
+            .build()
+    val send =
+        Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, link.toString())
+        }
+    context.startActivity(Intent.createChooser(send, "Partager le lien de la tâche"))
+}

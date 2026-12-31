@@ -22,6 +22,14 @@ export const normalizeUrl = (input) => {
   return url.replace(/\/api\/v1$/, '');
 };
 
+export function taskLink(baseUrl, id) {
+  if (!baseUrl || !Number.isSafeInteger(id) || id <= 0) return null;
+  const url = new URL(baseUrl);
+  url.username = url.password = url.search = url.hash = '';
+  url.pathname = url.pathname.replace(/\/+$/, '') + '/tasks/' + id;
+  return url.href;
+}
+
 export const session = {
   load() {
     try {
