@@ -891,6 +891,7 @@ class TodoRepository(
                                 it.copy(
                                     id = created.id,
                                     raw = created.raw,
+                                    createdAt = created.createdAt,
                                     serverRaw = created.serverRaw,
                                     commentCount = created.commentCount,
                                 )

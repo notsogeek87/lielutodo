@@ -47,6 +47,7 @@ fun updateTodayWidget(
     val views = RemoteViews(context.packageName, R.layout.widget_today)
     val container = (context.applicationContext as LieluApplication).container
     val config = WidgetConfigStore(context).get(id)
+    views.bindSort(context, id, config)
     val projectTitle =
         if (config.projectId == PERSONAL_PROJECT) {
             "Tâches personnelles"
@@ -65,6 +66,11 @@ fun updateTodayWidget(
     )
     views.setInt(R.id.widget_bg, "setImageAlpha", config.opacityPercent * MAX_ALPHA / PERCENT)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        views.setColorStateList(
+            R.id.widget_sort,
+            "setTextColor",
+            if (dynamic) R.color.widget_dynamic_accent else R.color.widget_accent,
+        )
         views.setColorStateList(
             R.id.widget_title,
             "setTextColor",

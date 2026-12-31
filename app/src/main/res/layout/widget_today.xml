@@ -30,10 +30,23 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:maxLines="1"
+            android:ellipsize="end"
             android:paddingStart="6dp"
             android:text="@string/widget_today_title"
             android:textColor="@color/widget_accent"
             android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_sort"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:gravity="center"
+            android:paddingHorizontal="8dp"
+            android:text="@string/sort_due"
+            android:textColor="@color/widget_accent"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <ImageButton

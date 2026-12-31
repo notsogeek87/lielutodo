@@ -13,6 +13,7 @@ class WidgetConfigStore(
         defaults: WidgetConfig = WidgetConfig(),
     ): WidgetConfig =
         WidgetConfig(
+            newestFirst = prefs.getBoolean("newest_$widgetId", false),
             period =
                 WidgetPeriod.entries.firstOrNull { it.name == prefs.getString("period_$widgetId", null) }
                     ?: defaults.period,
@@ -39,6 +40,7 @@ class WidgetConfigStore(
     ) {
         prefs
             .edit()
+            .putBoolean("newest_$widgetId", config.newestFirst)
             .putString("period_$widgetId", config.period.name)
             .putLong("project_$widgetId", config.projectId)
             .putBoolean("sub_$widgetId", config.includeSubProjects)
@@ -55,6 +57,7 @@ class WidgetConfigStore(
         val editor = prefs.edit()
         widgetIds.forEach {
             editor
+                .remove("newest_$it")
                 .remove("period_$it")
                 .remove("project_$it")
                 .remove("sub_$it")

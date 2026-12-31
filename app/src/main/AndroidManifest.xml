@@ -203,6 +203,10 @@
         </activity>
 
         <receiver
+            android:name=".widget.WidgetSortReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".widget.NextTaskWidgetProvider"
             android:exported="true"
             android:label="@string/widget_next_title">

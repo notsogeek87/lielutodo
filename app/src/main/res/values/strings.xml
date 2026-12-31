@@ -10,4 +10,8 @@
     <string name="tile_label">Nouvelle tâche</string>
     <string name="widget_productivity_today">terminées aujourd\'hui</string>
     <string name="widget_productivity_description">Tâches terminées aujourd\'hui et cette semaine</string>
+    <string name="sort_due">Échéance ↑</string>
+    <string name="sort_created">Création ↓</string>
+    <string name="switch_to_created">Tri par échéance. Afficher les tâches les plus récentes en premier</string>
+    <string name="switch_to_due">Tri par création. Afficher les échéances les plus proches en premier</string>
 </resources>

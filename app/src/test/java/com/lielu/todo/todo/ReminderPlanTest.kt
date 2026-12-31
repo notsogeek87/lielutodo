@@ -90,6 +90,23 @@ class ReminderPlanTest {
     }
 
     @Test
+    fun widgetSortsByDeadlineOrNewestIncludingOfflineTasks() {
+        val today = LocalDate.of(2026, 10, 25)
+        val tasks =
+            listOf(
+                task(1, "2026-10-25T12:00:00Z").copy(createdAt = now),
+                task(2, "2026-10-24T12:00:00Z").copy(createdAt = now.minusSeconds(30)),
+                task(-1, null),
+                task(-2, null),
+                task(3, null, done = true),
+            )
+        val config = WidgetConfig(WidgetPeriod.ALL)
+        val recent = config.copy(newestFirst = true)
+        assertEquals(listOf(2L, 1L, -2L, -1L), widgetTasks(tasks, today, config).map { it.id })
+        assertEquals(listOf(-2L, -1L, 1L, 2L), widgetTasks(tasks, today, recent).map { it.id })
+    }
+
+    @Test
     fun widgetShowsOverdueAndTodayOnly() {
         val today = LocalDate.of(2026, 10, 25)
         val tasks =

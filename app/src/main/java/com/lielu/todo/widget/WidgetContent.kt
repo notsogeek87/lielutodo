@@ -38,6 +38,7 @@ data class WidgetConfig(
     val dynamicColors: Boolean = false,
     val pinnedTaskId: Long = 0,
     val frostedGlass: Boolean = false,
+    val newestFirst: Boolean = false,
 )
 
 /** Valeur de [WidgetConfig.projectId] : boîte de réception + tâches affectées à l'utilisateur dans les autres projets. */
@@ -46,7 +47,18 @@ const val PERSONAL_PROJECT = -2L
 const val DEFAULT_FONT_PERCENT = 100
 const val DEFAULT_OPACITY_PERCENT = 100
 
-/** Tâches du widget : filtrées selon [config], triées comme dans l'app : date prévue (échéance, sinon rappel ; sans date en dernier), priorité, position. */
+private val byDeadline =
+    compareBy<Task, java.time.Instant?>(nullsLast()) { it.dueDate }
+        .thenByDescending { it.priority }
+        .thenBy { it.position }
+        .thenBy { it.id }
+
+// Les tâches hors ligne ont des identifiants temporaires décroissants jusqu'à la synchronisation.
+private val byCreation =
+    compareByDescending<Task> { it.id < 0 }
+        .thenByDescending { it.createdAt }
+        .thenByDescending { if (it.id < 0) -it.id else it.id }
+
 fun widgetTasks(
     tasks: List<Task>,
     today: LocalDate,
@@ -64,12 +76,7 @@ fun widgetTasks(
     }
     return tasks
         .filter { it.parentId == 0L && !it.done && inScope(it) && matchesPeriod(it, today, config) }
-        .sortedWith(
-            compareBy<Task, java.time.Instant?>(nullsLast()) { it.plannedAt }
-                .thenByDescending { it.priority }
-                .thenBy { it.position }
-                .thenBy { it.id },
-        )
+        .sortedWith(if (config.newestFirst) byCreation else byDeadline)
 }
 
 /**

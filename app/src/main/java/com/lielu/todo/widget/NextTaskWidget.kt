@@ -52,6 +52,7 @@ internal fun updateNextTaskWidget(
 ) {
     val config = WidgetConfigStore(context).get(id, nextTaskWidgetDefaults)
     val views = RemoteViews(context.packageName, R.layout.widget_next)
+    views.bindSort(context, id, config)
     val adapter =
         Intent(context, TodayWidgetService::class.java).apply {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
@@ -100,6 +101,7 @@ internal fun updateNextTaskWidget(
                 dynamic -> R.color.widget_dynamic_text
                 else -> R.color.next_on_card
             }
+        views.setColorStateList(R.id.widget_sort, "setTextColor", onCaption)
         views.setColorStateList(R.id.next_heading, "setTextColor", onCaption)
         views.setColorStateList(R.id.next_empty, "setTextColor", onCaption)
         addButtons.forEach { button ->
@@ -108,6 +110,7 @@ internal fun updateNextTaskWidget(
         }
     } else {
         val captionColor = if (config.frostedGlass) Color.WHITE else context.getColor(R.color.next_on_card)
+        views.setTextColor(R.id.widget_sort, captionColor)
         views.setTextColor(R.id.next_heading, captionColor)
         views.setTextColor(R.id.next_empty, captionColor)
     }
