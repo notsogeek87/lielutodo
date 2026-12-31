@@ -29,7 +29,11 @@ fun newUnread(
 ): List<AppNotification> =
     notifications
         .filter { !it.read && it.id > lastNotifiedId && it.kind !in ALREADY_RUNG_KINDS }
-        .sortedBy { it.id }
+        .sortedByDescending { it.id }
+        .distinctBy { if (it.isAssignment()) "task:${it.taskId}" else "event:${it.id}" }
+        .asReversed()
+
+private fun AppNotification.isAssignment(): Boolean = kind == "task.assigned" && taskId > 0
 
 /**
  * Affiche en notification système les nouvelles notifications Vikunja (assignation, commentaire, mention…)
@@ -75,12 +79,14 @@ class CollaborationNotifier(
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         manager.notify(
-            NOTIFICATION_BASE + n.id.hashCode(),
+            if (n.isAssignment()) "assignment:${n.taskId}" else null,
+            if (n.isAssignment()) NOTIFICATION_BASE else NOTIFICATION_BASE + n.id.hashCode(),
             NotificationCompat
                 .Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle("Vikunja")
                 .setContentText(n.text)
+                .setOnlyAlertOnce(n.isAssignment())
                 .setAutoCancel(true)
                 .setContentIntent(open)
                 .build(),

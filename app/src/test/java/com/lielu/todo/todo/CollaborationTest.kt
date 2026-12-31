@@ -21,6 +21,14 @@ class CollaborationTest {
     }
 
     @Test
+    fun onlyGroupAssignmentsForTheSameTask() {
+        val first = AppNotification(1, "T", false, null, 9, "task.assigned")
+        val comment = first.copy(id = 3, kind = "task.comment")
+        val list = listOf(first, first.copy(id = 2, taskId = 8), comment, comment.copy(id = 4), first.copy(id = 5))
+        assertEquals(listOf(2L, 3L, 4L, 5L), newUnread(list, 0).map { it.id })
+    }
+
+    @Test
     fun remindersAreNotRelayedBecauseTheAppAlreadyRings() {
         val list =
             listOf(

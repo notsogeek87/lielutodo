@@ -627,7 +627,13 @@ class TodoRepositoryTest {
                     .copy(title = "T2"),
             )
             repo.syncPending()
-            assertTrue("assign:5>7" in server.created)
+            repo.updateTask(repo.task(5)!!.copy(priority = 3))
+            repo.syncPending()
+            val saved = server.tasks.getValue(5)
+            val users = saved.getJSONArray("assignees")
+            assertEquals(1, users.length())
+            assertEquals(7, users.getJSONObject(0).getInt("id"))
+            assertTrue("assign:5>7" !in server.created)
         }
 
     @Test

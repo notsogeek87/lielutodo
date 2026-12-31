@@ -217,7 +217,12 @@ test('modifier une tâche garde ses affectations (Vikunja les efface sinon)', as
   await store.refresh();
   store.updateTask({ ...store.task(5), title: 'T2' });
   await store.syncPending();
-  assert.deepEqual(srv.assigned, ['5>7']);
+  assert.deepEqual(srv.tasks.get(5).assignees, [{ id: 7 }]);
+  srv.tasks.get(5).assignees = [{ id: 8, username: 'bob' }];
+  store.updateTask({ ...store.task(5), priority: 3 });
+  await store.syncPending();
+  assert.deepEqual(srv.tasks.get(5).assignees, [{ id: 8 }]);
+  assert.deepEqual(srv.assigned, []);
 });
 
 test('stockage plein : les écritures en attente (et leurs tâches) passent avant le cache', async () => {
