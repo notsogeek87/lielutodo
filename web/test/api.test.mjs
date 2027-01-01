@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.location = { protocol: 'https:' };
-const { DEFAULT_SERVER, taskLink, login, preferDirect, createApi, ApiError, NetworkError } = await import('../js/api.js');
+const { DEFAULT_SERVER, taskLink, sharedTaskId, login, preferDirect, createApi, ApiError, NetworkError } = await import('../js/api.js');
 
 const NOT_DEPLOYED = { status: 404, html: true };
 
@@ -134,9 +134,12 @@ test('session fermée : plus rien ne part', async () => {
   assert.deepEqual(log, []);
 });
 
-test('le lien de tâche garde le chemin du serveur sans identifiants ni paramètres', () => {
-  assert.equal(taskLink('https://user:pass@example.org/vk/?token=x#secret', 42), 'https://example.org/vk/tasks/42');
-  assert.equal(taskLink(DEFAULT_SERVER, 42), 'https://task.lielu.eu/tasks/42');
-  assert.equal(taskLink(DEFAULT_SERVER, -1), null);
-  assert.equal(taskLink(DEFAULT_SERVER, 0), null);
+test('partage et ouverture dans LieluTodo', () => {
+  assert.equal(taskLink(42), 'https://todo.lielu.eu/#/task/42');
+  assert.equal(sharedTaskId(new URL(taskLink(42)).hash), 42);
+  for (const id of [-1, 0, 1.5, 2 ** 53]) {
+    assert.equal(taskLink(id), null);
+    assert.equal(sharedTaskId('#/task/' + id), null);
+  }
+  assert.equal(sharedTaskId('#/project/42'), null);
 });

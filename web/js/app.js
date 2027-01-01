@@ -1,5 +1,5 @@
 import { mountKanban } from './kanban.js';
-import { ApiError, createApi, login, preferDirect, session } from './api.js';
+import { ApiError, createApi, login, preferDirect, session, sharedTaskId } from './api.js';
 import { CONFIG_HASH, saveServers, servers } from './servers.js';
 import { createStore, describeWrite } from './store.js';
 import { icon } from './icons.js';
@@ -100,9 +100,20 @@ function boot() {
   store.subscribe(scheduleRender);
   notes.subscribe(scheduleRender);
   const refreshAll = () => { store.refresh(); notes.sync(); kanban?.refresh(); };
+  async function openSharedTask(refresh) {
+    const id = sharedTaskId(location.hash);
+    if (!id || !sess || gen !== bootGen) return;
+    if (!store.task(id)) await (refresh || store.refresh());
+    if (!sess || gen !== bootGen || sharedTaskId(location.hash) !== id) return;
+    history.replaceState(null, '', '#/inbox');
+    if (store.task(id)) openTaskDetail(id);
+    else toast('Tâche indisponible. Vérifiez votre connexion et vos droits d’accès.', { error: true });
+  }
   window.addEventListener('hashchange', () => {
+    if (gen !== bootGen) return;
     if (route.name === 'note') notesView.leave();
     route = parseRoute(); ui.sidebarOpen = false; ui.upcomingStart = null; render(); closeAllOverlays();
+    openSharedTask();
   });
   window.addEventListener('online', refreshAll);
   window.addEventListener('pagehide', () => notesView.flushOnHide());
@@ -111,7 +122,7 @@ function boot() {
   notes.sync();
   notes.refreshInvitations();
   document.addEventListener('keydown', onKey);
-  store.refresh();
+  openSharedTask(store.refresh());
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
@@ -193,7 +204,7 @@ function renderLogin(message = '') {
           await notesStore.connect(servers().joplin, jpEmail, jpPassword);
         } catch (jex) { notesError = `Notes non connectées : ${jex.message || 'connexion impossible'}`; }
       }
-      location.hash = '#/inbox';
+      if (!sharedTaskId(location.hash)) location.hash = '#/inbox';
       boot();
       if (notesError) toast(notesError, { error: true, ms: 8000 });
     } catch (ex) {

@@ -60,7 +60,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.lielu.todo.LieluApplication
 import com.lielu.todo.data.model.Reminder
 import com.lielu.todo.data.model.Task
 import com.lielu.todo.data.todo.QuickAdd
@@ -795,22 +794,11 @@ private fun shareTaskLink(
         Toast.makeText(context, "Synchronisez la tâche avant de partager son lien", Toast.LENGTH_LONG).show()
         return
     }
-    val session = (context.applicationContext as LieluApplication).container.session
-    val server = Uri.parse(session.baseUrl)
-    val authority = server.encodedAuthority?.substringAfterLast('@')
-    val link =
-        server
-            .buildUpon()
-            .encodedAuthority(authority)
-            .clearQuery()
-            .fragment(null)
-            .appendPath("tasks")
-            .appendPath(id.toString())
-            .build()
+    val link = "https://todo.lielu.eu/#/task/$id"
     val send =
         Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, link.toString())
+            putExtra(Intent.EXTRA_TEXT, link)
         }
     context.startActivity(Intent.createChooser(send, "Partager le lien de la tâche"))
 }

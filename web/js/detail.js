@@ -1,5 +1,5 @@
 // Fenêtre de détail d'une tâche : titre, description, sous-tâches, commentaires, et colonne de réglages.
-import { session, taskLink } from './api.js';
+import { taskLink } from './api.js';
 import { colorOf, isRecurring, todoistLevel, vikunjaPriority } from './model.js';
 import { dueKind, dueText, repeatLabel, timeText } from './dates.js';
 import { icon } from './icons.js';
@@ -21,7 +21,7 @@ const reminderText = (r) => {
 };
 
 async function shareTaskLink(id) {
-  const url = taskLink(session.load()?.baseUrl, id);
+  const url = taskLink(id);
   if (!url) return toast('Synchronisez la tâche avant de partager son lien');
   if (navigator.share) {
     try {

@@ -22,12 +22,14 @@ export const normalizeUrl = (input) => {
   return url.replace(/\/api\/v1$/, '');
 };
 
-export function taskLink(baseUrl, id) {
-  if (!baseUrl || !Number.isSafeInteger(id) || id <= 0) return null;
-  const url = new URL(baseUrl);
-  url.username = url.password = url.search = url.hash = '';
-  url.pathname = url.pathname.replace(/\/+$/, '') + '/tasks/' + id;
-  return url.href;
+export function taskLink(id) {
+  return Number.isSafeInteger(id) && id > 0 ? 'https://todo.lielu.eu/#/task/' + id : null;
+}
+
+export function sharedTaskId(hash) {
+  const match = /^#\/task\/([1-9]\d*)$/.exec(hash);
+  const id = Number(match?.[1]);
+  return Number.isSafeInteger(id) ? id : null;
 }
 
 export const session = {
